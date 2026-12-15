@@ -1,0 +1,523 @@
+/**
+ * Components: buttons, sections, setting rows, switches, segmented bars.
+ *
+ * Rows keep the legacy `toggle-container` class because `ui/settingsUi.ts`
+ * finds them with `closest(".toggle-container")` to grey out the dependent
+ * row. Segments keep `toggle-option` for the same reason: the click handler
+ * and the renderer both select on it.
+ */
+
+/* Buttons ----------------------------------------------------------------- */
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: 32px;
+	padding: 0 var(--space-3);
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: var(--fs-md);
+	cursor: pointer;
+	transition:
+		background-color var(--transition),
+		border-color var(--transition),
+		color var(--transition);
+}
+
+.button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.button--primary {
+	background: var(--accent);
+	color: var(--accent-text);
+	font-weight: 600;
+}
+
+.button--primary:hover:not(:disabled) {
+	background: var(--accent-hover);
+}
+
+.button--ghost {
+	border-color: var(--border-strong);
+	color: var(--text);
+}
+
+.button--ghost:hover:not(:disabled) {
+	background: var(--surface-sunken);
+}
+
+.button--quiet {
+	color: var(--text-muted);
+	padding: 0 var(--space-2);
+}
+
+.button--quiet:hover:not(:disabled) {
+	background: var(--surface-sunken);
+	color: var(--text);
+}
+
+.button--small {
+	min-height: 26px;
+	padding: 0 var(--space-2);
+	font-size: var(--fs-sm);
+}
+
+/* Action chips ------------------------------------------------------------ */
+
+/**
+ * The secondary actions carry both a glyph and a word. The glyph says
+ * "compress" or "expand"; the word removes the guesswork, because an arrow
+ * pointing inward reads as "move" to enough people.
+ */
+.action-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--fs-sm);
+	cursor: pointer;
+	transition:
+		background-color var(--transition),
+		border-color var(--transition),
+		color var(--transition);
+}
+
+.action-chip:hover {
+	border-color: var(--border-strong);
+	background: var(--surface-raised);
+	color: var(--text);
+}
+
+.action-chip svg {
+	flex: 0 0 auto;
+}
+
+/* Sections ---------------------------------------------------------------- */
+
+/**
+ * A section is a card: one border around the whole block, so the boundary
+ * between "settings" and "rules" is a visible edge rather than a gap the eye
+ * has to measure. Rows inside it are separated by hairlines.
+ */
+.section {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--surface);
+}
+
+.section__title {
+	padding: var(--space-3) var(--space-4) var(--space-1);
+	color: var(--text);
+	font-size: 14px;
+	font-weight: bold;
+	/* font-weight: 600; */
+	letter-spacing: -0.005em;
+}
+
+.section__body {
+	display: flex;
+	flex-direction: column;
+	padding: 0 var(--space-4) var(--space-1);
+}
+
+/* Accordion header of a section (Rules, Blacklist, AI, Advanced) ---------- */
+
+.section-toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	width: 100%;
+	padding: var(--space-3) var(--space-4);
+	border: 0;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: 14px;
+	/* font-weight: 600; */
+	font-weight: bold;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color var(--transition);
+}
+
+.section-toggle:hover {
+	background: var(--surface-raised);
+}
+
+.section-toggle.expanded {
+	border-block-end: 1px solid var(--border);
+}
+
+.section-toggle__title {
+	display: inline-flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.section-toggle__arrow {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--text-faint);
+	transition: transform var(--transition);
+}
+
+.section-toggle.expanded .section-toggle__arrow,
+.section-toggle.expanded .up-arrow {
+	transform: rotate(180deg);
+}
+
+.section-content {
+	display: none;
+	flex-direction: column;
+	padding: 0 var(--space-4) var(--space-1);
+}
+
+.section-content.expanded {
+	display: flex;
+}
+
+/* Setting rows ------------------------------------------------------------ */
+
+.setting-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-height: 38px;
+	padding: var(--space-1) 0;
+	border-block-end: 1px solid var(--border);
+}
+
+.setting-row:last-child {
+	border-block-end: 0;
+}
+
+.setting-row__label {
+	flex: 1 1 auto;
+	color: var(--text);
+	text-wrap: pretty;
+}
+
+/* A label followed by an inline action: "Group by" and its help icon. The icon
+   sits next to the text instead of taking the row's free space. */
+.setting-row__label-group {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.setting-row__label-group .setting-row__label {
+	flex: 0 1 auto;
+}
+
+.help-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-faint);
+	cursor: pointer;
+	transition:
+		color var(--transition),
+		background var(--transition);
+}
+
+.help-icon:hover {
+	background: var(--surface-sunken);
+	color: var(--accent);
+}
+
+.setting-row__control {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.setting-row--stacked {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--space-2);
+	padding-block: var(--space-2);
+}
+
+.setting-row--nested {
+	padding-inline-start: var(--space-4);
+}
+
+.setting-row.disabled {
+	opacity: 0.55;
+}
+
+.setting-row.disabled .setting-row__label {
+	color: var(--text-faint);
+}
+
+/* Switch ------------------------------------------------------------------ */
+
+.switch {
+	position: relative;
+	display: inline-flex;
+	flex: 0 0 auto;
+	width: 36px;
+	height: 20px;
+}
+
+.switch input {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.switch__track {
+	position: relative;
+	width: 36px;
+	height: 20px;
+	border-radius: var(--radius-pill);
+	background: var(--control-track);
+	transition: background-color var(--transition);
+}
+
+.switch__track::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 2px;
+	inset-inline-start: 2px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--switch-thumb);
+	box-shadow: var(--shadow-soft);
+	transition: transform var(--transition);
+}
+
+.switch input:checked + .switch__track {
+	background: var(--switch-on);
+}
+
+.switch input:checked + .switch__track::after {
+	transform: translateX(16px);
+}
+
+.switch input:focus-visible + .switch__track {
+	box-shadow: var(--focus-ring);
+}
+
+.switch input:disabled {
+	cursor: not-allowed;
+}
+
+.switch input:disabled + .switch__track {
+	opacity: 0.5;
+}
+
+/* Segmented control ------------------------------------------------------- */
+
+.segmented {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+}
+
+.segmented__option {
+	flex: 1 1 0;
+	min-height: 26px;
+	padding: 0 var(--space-2);
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: var(--fs-sm);
+	text-align: center;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--transition),
+		color var(--transition);
+}
+
+.segmented__option:hover {
+	color: var(--text);
+}
+
+.segmented__option.active {
+	background: var(--surface);
+	color: var(--text);
+	font-weight: 600;
+	box-shadow: var(--shadow-soft);
+}
+
+/* Number field ------------------------------------------------------------ */
+
+.number-field {
+	width: 64px;
+	min-height: 30px;
+	padding: 0 var(--space-2);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text);
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.number-field:hover {
+	border-color: var(--text-faint);
+}
+
+.number-field:focus-visible {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+	outline: none;
+}
+
+/* Select ------------------------------------------------------------------ */
+
+.select {
+	min-height: 30px;
+	max-width: 190px;
+	padding: 0 var(--space-2);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text);
+	font: inherit;
+	font-size: var(--fs-sm);
+}
+
+.select:hover {
+	border-color: var(--text-faint);
+}
+
+.select:focus-visible {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-soft);
+	outline: none;
+}
+
+/* Text and notes ---------------------------------------------------------- */
+
+.help-text {
+	padding-block: var(--space-1);
+	color: var(--text-faint);
+	font-size: var(--fs-sm);
+	line-height: 1.4;
+	text-wrap: pretty;
+}
+
+.note {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-2);
+	padding: var(--space-2) 0;
+	color: var(--text-faint);
+	font-size: var(--fs-sm);
+}
+
+.note svg {
+	flex: 0 0 auto;
+	margin-block-start: 2px;
+}
+
+/* Chips ------------------------------------------------------------------- */
+
+.chip-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	padding-block: var(--space-1) var(--space-2);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	max-width: 100%;
+	padding: 2px var(--space-1) 2px var(--space-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-pill);
+	background: var(--surface-sunken);
+	font-size: var(--fs-sm);
+}
+
+.chip__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chip__remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-faint);
+	font: inherit;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.chip__remove:hover {
+	background: var(--danger-soft);
+	color: var(--danger);
+}
+
+/* Counts and badges ------------------------------------------------------- */
+
+.count-badge {
+	color: var(--text-faint);
+	font-size: var(--fs-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.badge {
+	padding: 1px var(--space-2);
+	border-radius: var(--radius-pill);
+	background: var(--surface-sunken);
+	color: var(--text-muted);
+	font-size: var(--fs-xs);
+	font-weight: 600;
+}
+
+.badge--accent {
+	background: var(--accent-soft);
+	color: var(--accent);
+}

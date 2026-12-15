@@ -1,0 +1,63 @@
+{
+	"name": "smarty-tabs",
+	"version": "1.0.0",
+	"type": "module",
+	"description": "Cross-browser extension that automatically groups tabs by domain",
+	"author": "afi",
+	"private": true,
+	"repository": {
+		"type": "git",
+		"url": "git+ssh://git@github.com/solo-framework/smarty-tabs.git"
+	},
+	"homepage": "https://github.com/solo-framework/smarty-tabs",
+	"bugs": {
+		"url": "https://github.com/solo-framework/smarty-tabs/issues"
+	},
+	"scripts": {
+		"dev": "wxt",
+		"dev:chrome": "wxt -b chrome",
+		"dev:firefox": "wxt -b firefox --mv2",
+		"build": "wxt build",
+		"build:chrome": "wxt build -b chrome",
+		"build:firefox": "wxt build -b firefox",
+		"zip": "wxt zip",
+		"zip:chrome": "wxt zip -b chrome",
+		"zip:firefox": "wxt zip -b firefox",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:e2e": "bun run build:chrome && bunx playwright test",
+		"lint": "biome lint .",
+		"lint:fix": "biome lint --write .",
+		"format": "biome format --write .",
+		"format:check": "biome format .",
+		"code:check": "biome check . && bun run typecheck",
+		"code:fix": "biome check --write .",
+		"docker:install": "bash scripts/docker-install.sh",
+		"docker:build": "bash scripts/docker-build.sh",
+		"docker:dev:firefox": "bash scripts/docker-dev-firefox.sh",
+		"docker:test": "bash scripts/docker-test.sh",
+		"sign:firefox": "bash scripts/sign-unlisted.sh",
+		"postinstall": "wxt prepare"
+	},
+	"dependencies": {
+		"@mlc-ai/web-llm": "^0.2.80"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.3.11",
+		"@playwright/test": "^1.56.1",
+		"@types/chrome": "^0.0.287",
+		"@vitest/coverage-v8": "^3.2.4",
+		"typescript": "^5.9.3",
+		"vitest": "^3.0.0",
+		"web-ext": "^10.9.0",
+		"wxt": "^0.20.6"
+	},
+	"keywords": [
+		"chrome-extension",
+		"firefox-addon",
+		"tab-management",
+		"productivity",
+		"wxt",
+		"typescript"
+	]
+}

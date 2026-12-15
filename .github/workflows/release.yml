@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# The workflow creates a GitHub Release and uploads build artifacts to it
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14"
+
+      # web-ext from devDependencies is a Node CLI and needs Node >= 20
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # WXT takes the version from package.json, and AMO rejects signing the
+      # same version twice, so the tag and package.json must agree
+      - name: Check tag matches package.json version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            echo "Bump version in package.json and push the matching tag." >&2
+            exit 1
+          fi
+
+      - name: Check AMO credentials
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "Missing AMO_JWT_ISSUER or AMO_JWT_SECRET repository secret." >&2
+            echo "Add both in Settings -> Secrets and variables -> Actions." >&2
+            exit 1
+          fi
+
+      - name: Build Chrome zip
+        run: bun run zip:chrome
+
+      - name: Build Firefox
+        run: bun run build:firefox
+
+      - name: Sign Firefox add-on (AMO unlisted)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          mkdir -p .output/signed
+          node node_modules/web-ext/bin/web-ext.js sign \
+            --source-dir .output/firefox-mv3 \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
+            --artifacts-dir .output/signed
+
+          signed="$(find .output/signed -maxdepth 1 -name '*.xpi' -printf '%T@ %p\n' |
+            sort -nr | head -n 1 | cut -d' ' -f2-)"
+          if [ -z "$signed" ]; then
+            echo "AMO returned no .xpi file; see the errors above." >&2
+            exit 1
+          fi
+
+          version="${GITHUB_REF_NAME#v}"
+          cp "$signed" ".output/smarty-tabs-$version.xpi"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          assets=(
+            ".output/smarty-tabs-$version-chrome.zip"
+            ".output/smarty-tabs-$version.xpi"
+          )
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --title "Smarty Tabs $version" \
+              --generate-notes
+          fi

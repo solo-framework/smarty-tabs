@@ -1,0 +1,349 @@
+<!doctype html>
+<!--
+  The complete help page for the Spanish interface.
+-->
+<html lang="es">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Cómo se usa — Smarty Tabs</title>
+	<link rel="stylesheet" href="/fonts/inter.css" />
+</head>
+
+<body>
+	<main class="help-page">
+		<h1>Cómo se usa Smarty Tabs</h1>
+
+		<section class="help-section">
+			<h2>Agrupación</h2>
+
+			<h3 id="">Agrupar pestañas automáticamente</h3>
+			<p>
+				Cuando la opción está activada, la extensión reparte las pestañas en grupos automáticamente:
+				cuando se abre una pestaña, cuando pasa a otra dirección o cuando el navegador arranca y restaura
+				la sesión. En cuanto la activas, la extensión recorre las pestañas abiertas de la ventana actual
+				y las reparte en grupos.
+			</p>
+			<p>
+				Al desactivarla, los grupos ya formados se quedan donde están; solo deja de funcionar el reparto
+				automático.
+			</p>
+
+			<h3 id="group-by">Agrupar por</h3>
+			<p>
+				La opción define las reglas para agrupar pestañas. El título del grupo se ve en la barra de
+				pestañas.
+			</p>
+
+			<h4>Solo reglas</h4>
+			<p>
+				Las pestañas se agrupan solo según tus reglas: todo lo que coincide con una regla se reúne en un
+				grupo. Las demás pestañas quedan fuera de los grupos, salvo que hayas creado una regla comodín
+				(ver más abajo). Las reglas tienen la máxima prioridad.
+			</p>
+			<p>
+				La idea es el control manual total: en los grupos solo acaba lo que describes tú. Por ejemplo:
+				creas una regla llamada Video y añades youtube.com, vimeo.com y rutube.com al campo Patrones de
+				URL; se crea el grupo «Video» y las pestañas de esos dominios se añaden a él automáticamente.
+			</p>
+
+			<h4>Dominios</h4>
+			<p>
+				Agrupación normal por sitio. Todo lo que pertenece a un mismo sitio se reúne: google.com,
+				mail.google.com y docs.google.com acaban en un grupo. Pero las reglas siguen teniendo prioridad:
+				si un sitio coincide con una regla, la pestaña va al grupo de la regla, no al grupo por dominio.
+			</p>
+			<p>
+				El título del grupo es el dominio sin el subdominio: <code>example.com</code> y
+				<code>blog.example.com</code> dan un grupo, «Example». Se tienen en cuenta las terminaciones
+				compuestas: <code>example.co.uk</code> da el grupo «Example», no «Co.uk».
+			</p>
+
+			<h4>Subdominios</h4>
+			<p>
+				El título del grupo es el nombre de host completo sin la terminación: <code>example.com</code> y
+				<code>blog.example.com</code> dan dos grupos, «Example» y «Blog.example». Excepción:
+				www.example.com y example.com siguen contando como el mismo sitio, así que acaban en un mismo
+				grupo.
+			</p>
+
+			<h3>Grupos protegidos</h3>
+			<p>
+				Un grupo protegido es un grupo que la extensión no toca al repartir pestañas en grupos
+				automáticamente. La lista de esos grupos aparece en el ajuste «Grupos protegidos», dentro de la
+				sección «Agrupación».
+			</p>
+
+			<h4>Cómo funciona</h4>
+			<p>
+				La agrupación automática reparte las pestañas por dominios y reglas. Por ejemplo, un grupo
+				contiene todas las pestañas del dominio google.com y en una de ellas pasas a amazon.com: la
+				extensión la mueve al grupo por dominio o al grupo de la regla.
+			</p>
+			<p>Así funciona la protección:</p>
+			<ul class="help-notes">
+				<li>cuando una pestaña abre un sitio con otro dominio, la pestaña no pasa a otro grupo;</li>
+				<li>
+					la extensión no deshace el grupo cuando quedan menos pestañas que en «Pestañas mínimas por
+					grupo»;
+				</li>
+				<li>los botones «Agrupar pestañas» y «Desagrupar todo» no afectan al grupo.</li>
+			</ul>
+			<p>
+				Lo demás funciona como de costumbre. El grupo se contrae y participa en la ordenación y la
+				numeración. La protección se ocupa de la composición y la existencia del grupo, no de su
+				aspecto.
+			</p>
+			<p>
+				En la primera instalación la extensión añade sola a la lista todos los grupos que ya había en el
+				navegador. Así una distribución manual sobrevive al primer arranque. Las entradas sobrantes se
+				quitan con la cruz.
+			</p>
+
+			<h4>Cuándo puede ser útil</h4>
+			<ul class="help-cases">
+				<li>
+					Proyecto: una tarea en el gestor, un repositorio, documentación y un entorno de pruebas. Sitios
+					distintos, un mismo tema; la agrupación automática los repartiría por dominios.
+				</li>
+				<li>
+					Trabajo con un cliente: el correo, el CRM y el chat de un mismo cliente reunidos. Cuando
+					terminas el trabajo, puedes cerrar el grupo entero.
+				</li>
+				<li>
+					Grupo «Bandeja de entrada»: las pestañas se meten ahí mientras trabajas y se ordenan después.
+					Si no, cada una se iría a su dominio.
+				</li>
+				<li>
+					Lista de lectura: artículos de distintos sitios, guardados para después, se quedan juntos.
+				</li>
+			</ul>
+			<p>
+				Puedes crear cualquier grupo reunido por significado y no por reglas ni por el nombre de dominio
+				de un sitio.
+			</p>
+
+			<h4>Cómo proteger un grupo</h4>
+			<p>Desde el menú de la pestaña:</p>
+			<ol>
+				<li>Haz clic derecho en una pestaña dentro de un grupo.</li>
+				<li>Elige «Proteger grupo de la agrupación automática».</li>
+			</ol>
+			<p>Desde los ajustes:</p>
+			<p>
+				en la sección «Agrupación» pulsa «Crear grupo protegido», escribe un nombre y pulsa «Crear». Se
+				abre una pestaña nueva en el grupo nuevo y el nombre entra en la lista de inmediato. Si ya existe
+				un grupo con ese nombre en esta ventana, aparece un aviso y no se crea nada. El nombre «System»
+				está reservado para las páginas del sistema del navegador.
+			</p>
+			<p>Qué conviene saber:</p>
+			<ul class="help-notes">
+				<li>
+					La protección va ligada al título. Un grupo sin nombre no tiene título, así que no se puede
+					proteger.
+				</li>
+				<li>
+					Cambiar el nombre del grupo conserva la protección: la entrada de la lista sigue al nuevo
+					nombre. Si un grupo de otra ventana tiene el mismo nombre, la entrada antigua se queda:
+					pertenece a ese grupo. Un nombre vacío y «System» quitan la protección.
+				</li>
+				<li>La numeración de los grupos no quita la protección: solo cambia el prefijo del título.</li>
+			</ul>
+
+			<h4>Cómo quitar la protección de un grupo</h4>
+			<ol>
+				<li>Abre «Grupos protegidos» en la sección «Agrupación».</li>
+				<li>Pulsa la cruz junto al nombre.</li>
+			</ol>
+			<p>
+				Si la agrupación automática está activada, la extensión reparte de nuevo las pestañas de ese
+				grupo al momento. Las pestañas se van a sus dominios y el grupo puede desaparecer si quedan menos
+				que el mínimo. Con la agrupación desactivada no cambia nada.
+			</p>
+
+			<h3>Qué más influye en la agrupación</h3>
+			<ul class="help-notes">
+				<li>
+					<strong>Las reglas van antes que el dominio.</strong> Si una pestaña coincide con una regla, va
+					al grupo de la regla, en cualquier modo, incluidos «Dominios» y «Subdominios».
+				</li>
+				<li>
+					<strong>Regla comodín.</strong> Una regla con el patrón <code>*</code> reúne lo que no entró en
+					ningún grupo: en el modo «Solo reglas», las pestañas sin regla propia; en los modos «Dominios»
+					y «Subdominios», las pestañas que no alcanzaron el mínimo para un grupo propio.
+					<p>
+						Cómo crearla: como una regla normal: «Reglas personalizadas» → «Añadir nueva regla», un
+						nombre (por ejemplo, «Otros») y * en el campo de patrones.
+					</p>
+					Qué conviene saber:
+					<ul>
+						<li>
+							Las excepciones se escriben en el mismo campo en una segunda línea con !: por ejemplo, *
+							y !github.com es todo menos GitHub.
+						</li>
+						<li>El umbral «Pestañas mínimas por grupo» no se aplica a la regla comodín.</li>
+						<li>
+							La lista negra sigue siendo más fuerte: un dominio bloqueado no lo recoge ni la regla
+							comodín.
+						</li>
+					</ul>
+				</li>
+				<li>
+					<strong>Páginas del navegador.</strong> Los ajustes, la pestaña nueva y otras páginas internas
+					van al grupo «System» si está activado «Páginas del navegador en un grupo «System»». La regla
+					comodín no las recoge.
+				</li>
+				<li>
+					<strong>Mínimo de pestañas.</strong> Un grupo aparece cuando reúne tantas pestañas como indica
+					«Pestañas mínimas por grupo» (2 por defecto); por debajo del umbral el grupo se deshace.
+				</li>
+			</ul>
+
+			<h3 id="blacklist">Lista negra</h3>
+			<p>
+				La <strong>lista negra</strong> sirve para que las páginas indicadas nunca entren en grupos de
+				pestañas. Si una pestaña coincide con una regla de la lista negra, Smarty Tabs la deja sin
+				agrupar: no crea para ella un grupo por dominio, no la añade a los grupos de reglas
+				personalizadas y no la recoge la regla comodín (por ejemplo, <code>*</code>). Si esa pestaña ya
+				estaba en un grupo, al repartir la extensión la saca de ahí.
+			</p>
+			<p>
+				La lista negra no bloquea sitios ni cierra pestañas: solo los excluye de la agrupación
+				automática.
+			</p>
+
+			<h4>Cómo funciona</h4>
+			<p>
+				La regla de la lista negra se comprueba antes que las reglas normales de agrupación y que los
+				modos «Dominios» y «Subdominios». Por eso la lista negra es más fuerte que una regla
+				personalizada: aunque una página coincida con una regla normal y con la lista negra a la vez, se
+				queda fuera de los grupos.
+			</p>
+			<p>La lista negra usa los mismos patrones que las reglas normales:</p>
+			<ul class="help-notes">
+				<li>dominio: <code>youtube.com</code>;</li>
+				<li>subdominios: <code>*.youtube.com</code>;</li>
+				<li>ruta: <code>example.com/admin/*</code>;</li>
+				<li>página por título: <code>title:Título de la página</code>;</li>
+				<li>
+					excepción de una regla: <code>*.example.com</code> junto con <code>!docs.example.com</code>.
+				</li>
+			</ul>
+			<p>
+				Una regla de la lista negra no tiene nombre, color de grupo ni número mínimo de pestañas: no crea
+				nada, solo prohíbe agrupar. Puedes desactivarla temporalmente con el interruptor «Activada», y
+				cambiarla o eliminarla en la sección «Lista negra».
+			</p>
+			<p>
+				Si una pestaña está en un grupo protegido, manda la protección del grupo: la extensión no toca su
+				contenido.
+			</p>
+
+			<h4>Cómo añadir</h4>
+			<ul class="help-notes">
+				<li>
+					<strong>Desde los ajustes:</strong> abre la sección «Lista negra» en la ventana emergente o en
+					el panel lateral y pulsa «Añadir a la lista negra». Escribe los patrones de URL que necesites,
+					uno por línea.
+				</li>
+				<li>
+					<strong>Desde la pestaña actual:</strong> haz clic derecho en la pestaña y elige «Añadir a la
+					lista negra». El dominio de la página actual se añade a la lista al momento.
+				</li>
+			</ul>
+			<p>
+				Los cambios se aplican a las pestañas ya abiertas: al añadir o cambiar una regla, la extensión
+				reparte las pestañas de nuevo si la agrupación automática está activada.
+			</p>
+
+			<h4>Cuándo usarla</h4>
+			<p>Conviene añadir a la lista negra si:</p>
+			<ul class="help-notes">
+				<li>
+					<strong>El sitio debe quedarse siempre aparte.</strong> Por ejemplo, correo, mensajería, gestor
+					de contraseñas o panel de administración que no quieres mezclar con grupos de trabajo u ocio.
+				</li>
+				<li>
+					<strong>Quieres excluir una parte de una regla grande.</strong> Por ejemplo, tienes una regla
+					para todos los servicios de Google o un grupo comodín <code>*</code>, pero YouTube o el correo
+					deben quedarse sin agrupar.
+				</li>
+				<li>
+					<strong>La agrupación molesta en una sección concreta de un sitio.</strong> Entonces indica una
+					ruta en vez del dominio entero: <code>site.com/admin/*</code>.
+				</li>
+				<li>
+					<strong>Las pestañas de este sitio no deben contar para el umbral.</strong> Las pestañas de la
+					lista negra no participan en el recuento del número mínimo de pestañas para los grupos.
+				</li>
+			</ul>
+			<p>No uses la lista negra si:</p>
+			<ul class="help-notes">
+				<li>necesitas reunir varios sitios en un grupo con nombre: para eso sirve una regla normal;</li>
+				<li>necesitas proteger un grupo creado a mano entero: para eso están los grupos protegidos;</li>
+				<li>
+					necesitas desactivar del todo la agrupación automática: para eso está el interruptor general de
+					agrupación automática.
+				</li>
+			</ul>
+		</section>
+
+		<section class="help-section">
+			<h2>Atajos de teclado</h2>
+			<p>
+				Los atajos de teclado dan acceso a las acciones de Smarty Tabs directamente desde el teclado, sin
+				abrir la ventana emergente ni el panel lateral. De forma predeterminada no hay ninguna tecla
+				asignada. Puedes asignarlas en la sección «Avanzado»: pulsa la fila «Atajos de teclado» o el botón
+				«Configurar». En Firefox se abre la página de atajos del gestor de complementos; en Chrome se abre
+				<code>chrome://extensions/shortcuts</code>.
+			</p>
+
+			<p>
+				<strong>Open Smarty Tabs</strong> - abre la ventana emergente de la extensión. El comando lo añade
+				el propio navegador, por eso siempre está en la lista.
+			</p>
+			<p>
+				<strong>Turn auto-grouping on or off</strong> - activa y desactiva la agrupación automática, igual
+				que el interruptor de la ventana emergente. Al activarla, la extensión reparte al momento las
+				pestañas abiertas de la ventana actual en grupos. Al desactivarla, los grupos ya formados se
+				quedan donde están. Combinación recomendada: <code>Ctrl+Alt+G</code>
+			</p>
+			<p>
+				<strong>Group all tabs now</strong> - recorre todas las pestañas de la ventana actual y las
+				reparte en grupos, incluidas las pestañas abiertas en segundo plano. Funciona como el botón
+				«Agrupar pestañas». No toca los grupos protegidos. Combinación recomendada: <code>Alt+G</code>
+			</p>
+			<p>
+				<strong>Ungroup all tabs</strong> - saca las pestañas de los grupos en la ventana actual. Los
+				grupos protegidos se quedan como están. Combinación recomendada: <code>Alt+U</code>
+			</p>
+			<p>
+				<strong>Collapse or expand all groups</strong> - contrae todos los grupos excepto el activo. Al
+				pulsarlo otra vez los expande de nuevo. El comando no contrae el grupo activo: si no, el
+				navegador sacaría la pestaña activa del grupo. Combinación recomendada: <code>Alt+C</code>
+			</p>
+			<p>
+				<strong>Move tab to its group's window</strong> - mueve la pestaña activa a otra ventana donde ya
+				exista un grupo con el mismo título y la añade a ese grupo. Si no existe ese grupo o la pestaña
+				está anclada, no pasa nada. Combinación recomendada: <code>Ctrl+Alt+M</code>
+			</p>
+			<p>
+				<strong>Switch to previous tab</strong> - cambia a la pestaña que estaba activa antes de la
+				actual, en la misma ventana. Al pulsarlo otra vez vuelve atrás. Si la pestaña anterior se cerró o
+				se movió a otra ventana, el comando no hace nada. Un grupo contraído con la pestaña buscada se
+				expande. Combinación recomendada: <code>Alt+Z</code>
+			</p>
+			<p>
+				<strong>New tab in the active group</strong> - abre una pestaña nueva en el grupo de la pestaña
+				activa y cambia a ella de inmediato. Si la pestaña activa está anclada o no pertenece a ningún
+				grupo, se abre una pestaña nueva normal. El grupo contraído se expande, y el ajuste «Abrir
+				pestañas nuevas junto a la actual» decide si la pestaña nueva se coloca junto a la actual o al
+				final del grupo. Combinación recomendada: <code>Alt+N</code>
+			</p>
+		</section>
+	</main>
+	<script type="module" src="./main.ts"></script>
+</body>
+
+</html>

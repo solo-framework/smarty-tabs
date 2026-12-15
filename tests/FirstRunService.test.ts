@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { mockBrowser } from "./setup"
+
+// vi.mock is hoisted above module scope, so the spy has to be too
+const { persist } = vi.hoisted(() => ({ persist: vi.fn() }))
+
+import { seedProtectedGroupsOnFirstRun } from "../services/FirstRunService"
+
+/**
+ * The seeding decides whether a run is the extension's first, which is the
+ * only moment it can tell a user's own groups from its own.
+ */
+describe("seedProtectedGroupsOnFirstRun", () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+		persist.mockResolvedValue(undefined)
+		mockBrowser.storage.local.get.mockResolvedValue({})
+		mockBrowser.tabGroups.query.mockResolvedValue([])
+	})
+
+	afterEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it("should protect groups that exist on a first run", async () => {
+		mockBrowser.tabGroups.query.mockResolvedValue([
+			{ id: 1, title: "Shopping" },
+			{ id: 2, title: "Reading" }
+		])
+
+		const result = await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(result).toEqual(["Shopping", "Reading"])
+		expect(persist).toHaveBeenCalledWith(["Shopping", "Reading"])
+	})
+
+	it("should do nothing when storage already has keys", async () => {
+		mockBrowser.storage.local.get.mockResolvedValue({ autoGroupingEnabled: true })
+		mockBrowser.tabGroups.query.mockResolvedValue([{ id: 1, title: "Shopping" }])
+
+		const result = await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(result).toEqual([])
+		expect(persist).not.toHaveBeenCalled()
+	})
+
+	it("should protect nothing on a first run with no groups", async () => {
+		const result = await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(result).toEqual([])
+	})
+
+	it("should mark the first run as done even when there was nothing to protect", async () => {
+		// MV3 shuts down idle service workers, and storage stays empty until the
+		// user changes a setting. Without this marker the next restart looks like a
+		// fresh install and protects groups the extension created itself.
+		await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(persist).toHaveBeenCalledWith([])
+	})
+
+	it("should not seed again once the first run has been marked", async () => {
+		await seedProtectedGroupsOnFirstRun(persist)
+
+		// Second start: the marker written above means storage is no longer empty
+		mockBrowser.storage.local.get.mockResolvedValue({ protectedGroupTitles: [] })
+		mockBrowser.tabGroups.query.mockResolvedValue([{ id: 1, title: "Example" }])
+		persist.mockClear()
+
+		const result = await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(result).toEqual([])
+		expect(persist).not.toHaveBeenCalled()
+	})
+
+	it("should skip untitled groups", async () => {
+		mockBrowser.tabGroups.query.mockResolvedValue([
+			{ id: 1, title: "Shopping" },
+			{ id: 2, title: "" },
+			{ id: 3, title: undefined }
+		])
+
+		await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(persist).toHaveBeenCalledWith(["Shopping"])
+	})
+
+	it("should de-duplicate titles across windows", async () => {
+		mockBrowser.tabGroups.query.mockResolvedValue([
+			{ id: 1, title: "Shopping", windowId: 1 },
+			{ id: 2, title: "Shopping", windowId: 2 }
+		])
+
+		await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(persist).toHaveBeenCalledWith(["Shopping"])
+	})
+
+	it("UI-05-T6 — seeds one entry per name, whatever the case", async () => {
+		mockBrowser.tabGroups.query.mockResolvedValue([
+			{ id: 1, title: "Work", windowId: 1 },
+			{ id: 2, title: "work", windowId: 2 },
+			{ id: 3, title: "1. WORK", windowId: 1 },
+			{ id: 4, title: "Docs", windowId: 1 }
+		])
+
+		await seedProtectedGroupsOnFirstRun(persist)
+
+		expect(persist).toHaveBeenCalledWith(["Work", "Docs"])
+	})
+
+	it("should not block startup when the storage read fails", async () => {
+		mockBrowser.storage.local.get.mockRejectedValue(new Error("storage unavailable"))
+
+		await expect(seedProtectedGroupsOnFirstRun(persist)).resolves.toEqual([])
+	})
+
+	it("should do nothing when the browser has no tab groups API", async () => {
+		const original = mockBrowser.tabGroups
+		// @ts-expect-error — simulating a browser without tabGroups
+		mockBrowser.tabGroups = undefined
+
+		try {
+			await expect(seedProtectedGroupsOnFirstRun(persist)).resolves.toEqual([])
+			expect(persist).not.toHaveBeenCalled()
+		} finally {
+			mockBrowser.tabGroups = original
+		}
+	})
+})

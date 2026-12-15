@@ -1,0 +1,123 @@
+/**
+ * Base layer: reset, the two frames (popup, sidebar) and the page skeleton.
+ *
+ * The popup is a fixed 400px column; the sidebar is whatever width the browser
+ * gives it, so nothing here assumes a viewport. Content is centred once it gets
+ * wider than 420px, which is the comfortable maximum for these rows.
+ */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	height: 100%;
+}
+
+body {
+	font-family: var(--font-sans);
+	font-size: var(--fs-md);
+	line-height: 1.45;
+	color: var(--text);
+	background: var(--bg);
+	-moz-user-select: none;
+	user-select: none;
+}
+
+body.frame-popup {
+	width: 400px;
+}
+
+body.frame-sidebar {
+	height: 100%;
+	width: 100%;
+}
+
+#app {
+	height: 100%;
+}
+
+.surface {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	width: 100%;
+	max-width: 420px;
+	margin: 0 auto;
+	padding: var(--space-3);
+}
+
+.surface--sidebar {
+	max-width: 480px;
+	min-height: 100%;
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.app-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-height: 24px;
+}
+
+.app-header__title {
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+/* Main -------------------------------------------------------------------- */
+
+.sections {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+}
+
+.selectable {
+	-moz-user-select: text;
+	user-select: text;
+}
+
+/**
+ * Two state classes the controller toggles. They are scoped to `.surface` so
+ * they beat a component's own `display` (`.setting-row` is one class) without
+ * an `!important` that would also override the revealed state below.
+ */
+.surface .hidden {
+	display: none;
+}
+
+/**
+ * Elements the controller reveals by adding `visible`. The display value is
+ * declared here so the transition from hidden to shown does not depend on the
+ * element's tag.
+ */
+.surface .reveal {
+	display: none;
+}
+
+.surface .reveal.visible.reveal--row {
+	display: flex;
+}
+
+.surface .reveal.visible.reveal--block {
+	display: block;
+}
+
+.surface .reveal.visible.reveal--column {
+	display: flex;
+	flex-direction: column;
+}
+
+:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+	border-radius: var(--radius-sm);
+}

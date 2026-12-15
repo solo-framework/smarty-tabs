@@ -1,0 +1,367 @@
+<!doctype html>
+<!--
+  The complete help page for the German interface.
+-->
+<html lang="de">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>So funktioniert's — Smarty Tabs</title>
+	<link rel="stylesheet" href="/fonts/inter.css" />
+</head>
+
+<body>
+	<main class="help-page">
+		<h1>So funktioniert Smarty Tabs</h1>
+
+		<section class="help-section">
+			<h2>Gruppierung</h2>
+
+			<h3 id="">Tabs automatisch gruppieren</h3>
+			<p>
+				Wenn die Einstellung an ist, verteilt die Erweiterung Tabs automatisch auf Gruppen: wenn ein Tab
+				geöffnet wird, auf eine andere Adresse wechselt oder wenn der Browser startet und die Sitzung
+				wiederherstellt. Direkt nach dem Einschalten geht die Erweiterung durch die offenen Tabs des
+				aktuellen Fensters und gruppiert sie.
+			</p>
+			<p>
+				Wenn du sie ausschaltest, bleiben bereits gebildete Gruppen bestehen; nur das automatische
+				Gruppieren hört auf.
+			</p>
+
+			<h3 id="group-by">Gruppieren nach</h3>
+			<p>
+				Die Einstellung legt die Regeln für die Gruppierung von Tabs fest. Der Gruppenname ist in der
+				Tab-Leiste sichtbar.
+			</p>
+
+			<h4>Nur Regeln</h4>
+			<p>
+				Tabs werden nur nach deinen Regeln gruppiert: Alles, was zu einer Regel passt, kommt in eine
+				Gruppe. Übrige Tabs bleiben außerhalb von Gruppen, solange du keine Auffangregel angelegt hast
+				(siehe unten). Regeln haben die höchste Priorität.
+			</p>
+			<p>
+				Der Sinn ist volle manuelle Kontrolle: Nur was du selbst beschrieben hast, landet in Gruppen.
+				Beispiel: Du legst eine Regel namens Video an und gibst im Feld URL-Muster youtube.com, vimeo.com
+				und rutube.com ein. Dann entsteht die Gruppe „Video“, und Tabs mit diesen Domains werden ihr
+				automatisch hinzugefügt.
+			</p>
+
+			<h4>Domains</h4>
+			<p>
+				Normale Gruppierung nach Website. Alles, was zu einer Website gehört, kommt zusammen:
+				google.com, mail.google.com und docs.google.com landen in einer Gruppe. Regeln gehen aber
+				trotzdem vor: Passt eine Website zu einer Regel, wandert der Tab in die Gruppe der Regel und
+				nicht in die Domain-Gruppe.
+			</p>
+			<p>
+				Der Gruppenname ist die Domain ohne Subdomain: <code>example.com</code> und
+				<code>blog.example.com</code> ergeben eine Gruppe „Example“. Zusammengesetzte Endungen werden
+				berücksichtigt: <code>example.co.uk</code> ergibt die Gruppe „Example“ und nicht „Co.uk“.
+			</p>
+
+			<h4>Subdomains</h4>
+			<p>
+				Der Gruppenname ist der vollständige Hostname ohne Endung: <code>example.com</code> und
+				<code>blog.example.com</code> ergeben zwei Gruppen, „Example“ und „Blog.example“. Ausnahme:
+				www.example.com und example.com gelten weiterhin als dieselbe Website und landen deshalb in
+				einer Gruppe.
+			</p>
+
+			<h3>Geschützte Gruppen</h3>
+			<p>
+				Eine geschützte Gruppe ist eine Gruppe, die die Erweiterung beim automatischen Verteilen von
+				Tabs auf Gruppen nicht anfasst. Die Liste solcher Gruppen zeigt die Einstellung „Geschützte
+				Gruppen“ im Abschnitt „Gruppierung“.
+			</p>
+
+			<h4>So funktioniert es</h4>
+			<p>
+				Die automatische Gruppierung verteilt Tabs nach Domains und Regeln. Zum Beispiel enthält eine
+				Gruppe alle Tabs mit der Domain google.com, und in einem davon wechselst du zu amazon.com: Die
+				Erweiterung legt ihn in die Domain- oder Regelgruppe.
+			</p>
+			<p>So funktioniert der Schutz:</p>
+			<ul class="help-notes">
+				<li>
+					Wenn ein Tab eine Website mit einer anderen Domain öffnet, wechselt der Tab nicht in eine
+					andere Gruppe;
+				</li>
+				<li>
+					Die Erweiterung löst die Gruppe nicht auf, wenn sie weniger Tabs hat als „Mindestanzahl Tabs
+					für eine Gruppe“;
+				</li>
+				<li>Die Schaltflächen „Tabs gruppieren“ und „Alle Gruppen auflösen“ lassen die Gruppe unverändert.</li>
+			</ul>
+			<p>
+				Alles andere funktioniert wie gewohnt. Die Gruppe klappt ein, nimmt an der Sortierung und
+				Nummerierung teil. Der Schutz betrifft die Zusammensetzung und den Bestand der Gruppe, nicht ihr
+				Aussehen.
+			</p>
+			<p>
+				Bei der ersten Installation trägt die Erweiterung selbst alle Gruppen in die Liste ein, die es
+				im Browser schon gab. So übersteht eine manuelle Aufteilung den ersten Start. Überflüssige
+				Einträge entfernst du mit dem Kreuz.
+			</p>
+
+			<h4>Wann das nützlich ist</h4>
+			<ul class="help-cases">
+				<li>
+					Projekt: Aufgabe im Tracker, Repository, Dokumentation und Testumgebung. Verschiedene
+					Websites, ein Thema; die automatische Gruppierung würde sie nach Domains aufteilen.
+				</li>
+				<li>
+					Arbeit mit einem Kunden: E-Mail, CRM und Chat eines Kunden sind beisammen. Wenn die Arbeit
+					fertig ist, kannst du die Gruppe als Ganzes schließen.
+				</li>
+				<li>
+					Gruppe „Eingang“: Tabs landen dort im Lauf der Arbeit und werden später sortiert. Sonst
+					würden sie zu ihren Domains auseinanderlaufen.
+				</li>
+				<li>
+					Leseliste: Artikel von verschiedenen Websites, für später aufgehoben, bleiben zusammen.
+				</li>
+			</ul>
+			<p>
+				Du kannst jede Gruppe anlegen, die nach Bedeutung zusammengestellt ist, nicht nach Regeln oder
+				Domainnamen einer Website.
+			</p>
+
+			<h4>So schützt du eine Gruppe</h4>
+			<p>Über das Tab-Menü:</p>
+			<ol>
+				<li>Rechtsklick auf einen Tab innerhalb einer Gruppe.</li>
+				<li>„Gruppe vor automatischer Gruppierung schützen“ wählen.</li>
+			</ol>
+			<p>Über die Einstellungen:</p>
+			<p>
+				Klicke im Abschnitt „Gruppierung“ auf „Geschützte Gruppe erstellen“, gib einen Namen ein und
+				klicke auf „Erstellen“. Ein neuer Tab öffnet sich in der neuen Gruppe, und der Name landet sofort
+				in der Liste. Gibt es in diesem Fenster schon eine Gruppe mit diesem Namen, erscheint eine
+				Warnung und es wird nichts erstellt. Der Name „System“ ist für Systemseiten des Browsers
+				reserviert.
+			</p>
+			<p>Was du wissen solltest:</p>
+			<ul class="help-notes">
+				<li>
+					Der Schutz hängt am Titel. Eine Gruppe ohne Namen hat keinen Titel und kann deshalb nicht
+					geschützt werden.
+				</li>
+				<li>
+					Umbenennen der Gruppe erhält den Schutz: Der Eintrag in der Liste folgt dem neuen Namen. Trägt
+					eine Gruppe in einem anderen Fenster denselben Namen, bleibt der alte Eintrag: Er gehört zu
+					jener Gruppe. Ein leerer Name und „System“ heben den Schutz auf.
+				</li>
+				<li>
+					Die Nummerierung von Gruppen hebt den Schutz nicht auf: Sie ändert nur den Präfix im Titel.
+				</li>
+			</ul>
+
+			<h4>So entfernst du den Schutz einer Gruppe</h4>
+			<ol>
+				<li>Öffne „Geschützte Gruppen“ im Abschnitt „Gruppierung“.</li>
+				<li>Klicke auf das Kreuz neben dem Namen.</li>
+			</ol>
+			<p>
+				Wenn die automatische Gruppierung an ist, verteilt die Erweiterung die Tabs dieser Gruppe sofort
+				neu. Die Tabs laufen zu ihren Domains auseinander, und die Gruppe kann verschwinden, wenn
+				weniger als das Minimum übrig bleibt. Wenn die Gruppierung aus ist, ändert sich nichts.
+			</p>
+
+			<h3>Was die Gruppierung sonst beeinflusst</h3>
+			<ul class="help-notes">
+				<li>
+					<strong>Regeln gehen vor Domain.</strong> Passt ein Tab zu einer Regel, kommt er in die Gruppe
+					der Regel, in jedem Modus, auch in „Domains“ und „Subdomains“.
+				</li>
+				<li>
+					<strong>Auffangregel.</strong> Eine Regel mit dem Muster <code>*</code> sammelt, was in keine
+					Gruppe gekommen ist: im Modus „Nur Regeln“ Tabs ohne eigene Regel, in den Modi „Domains“ und
+					„Subdomains“ Tabs, die das Minimum für eine eigene Gruppe nicht erreicht haben.
+					<p>
+						So anlegen: wie eine normale Regel: „Benutzerdefinierte Regeln“ → „Neue Regel hinzufügen“,
+						einen Namen (zum Beispiel „Sonstiges“) und * im Feld Muster.
+					</p>
+					Was du wissen solltest:
+					<ul>
+						<li>
+							Ausnahmen stehen im selben Feld in der zweiten Zeile mit !: zum Beispiel * und
+							!github.com bedeutet alles außer GitHub.
+						</li>
+						<li>Die Schwelle „Mindestanzahl Tabs für eine Gruppe“ gilt nicht für die Auffangregel.</li>
+						<li>
+							Die Sperrliste ist weiterhin stärker: Eine gesperrte Domain nimmt auch die Auffangregel
+							nicht auf.
+						</li>
+					</ul>
+				</li>
+				<li>
+					<strong>Browserseiten.</strong> Einstellungen, neuer Tab und andere interne Seiten landen in der
+					Gruppe „System“, wenn „Browserseiten in einer „System“-Gruppe“ eingeschaltet ist. Die
+					Auffangregel nimmt sie nicht auf.
+				</li>
+				<li>
+					<strong>Mindestanzahl Tabs.</strong> Eine Gruppe erscheint, sobald sie so viele Tabs hat, wie
+					unter „Mindestanzahl Tabs für eine Gruppe“ eingestellt ist (standardmäßig 2); unterhalb der
+					Schwelle löst sie sich auf.
+				</li>
+			</ul>
+
+			<h3 id="blacklist">Sperrliste</h3>
+			<p>
+				Die <strong>Sperrliste</strong> sorgt dafür, dass die angegebenen Seiten nie in Tab-Gruppen
+				landen. Passt ein Tab zu einer Regel der Sperrliste, lässt Smarty Tabs ihn ungruppiert: Die
+				Erweiterung erstellt keine Gruppe nach Domain für ihn, fügt ihn keinen Gruppen
+				benutzerdefinierter Regeln hinzu und nimmt ihn nicht in die Auffangregel (zum Beispiel
+				<code>*</code>) auf. War ein solcher Tab schon in einer Gruppe, entfernt die Erweiterung ihn
+				beim Verteilen daraus.
+			</p>
+			<p>
+				Die Sperrliste blockiert keine Websites und schließt keine Tabs; sie schließt sie nur von der
+				automatischen Gruppierung aus.
+			</p>
+
+			<h4>So funktioniert es</h4>
+			<p>
+				Eine Regel der Sperrliste wird vor den normalen Gruppierungsregeln und den Modi „Domains“ und
+				„Subdomains“ geprüft. Deshalb ist die Sperrliste stärker als eine benutzerdefinierte Regel:
+				Passt eine Seite sowohl zu einer normalen Regel als auch zur Sperrliste, bleibt sie außerhalb
+				von Gruppen.
+			</p>
+			<p>Die Sperrliste verwendet dieselben Muster wie normale Regeln:</p>
+			<ul class="help-notes">
+				<li>Domain: <code>youtube.com</code>;</li>
+				<li>Subdomains: <code>*.youtube.com</code>;</li>
+				<li>Pfad: <code>example.com/admin/*</code>;</li>
+				<li>Seite nach Titel: <code>title:Seitentitel</code>;</li>
+				<li>
+					Ausnahme von einer Regel: <code>*.example.com</code> zusammen mit
+					<code>!docs.example.com</code>.
+				</li>
+			</ul>
+			<p>
+				Eine Regel der Sperrliste hat keinen Namen, keine Gruppenfarbe und keine Mindestanzahl Tabs: Sie
+				erstellt nichts, sondern verbietet nur die Gruppierung. Du kannst sie mit dem Schalter
+				„Aktiviert“ vorübergehend ausschalten sowie im Abschnitt „Sperrliste“ ändern oder löschen.
+			</p>
+			<p>
+				Liegt ein Tab in einer geschützten Gruppe, hat der Schutz der Gruppe Vorrang: Die Erweiterung
+				fasst ihren Inhalt nicht an.
+			</p>
+
+			<h4>So fügst du etwas hinzu</h4>
+			<ul class="help-notes">
+				<li>
+					<strong>Aus den Einstellungen:</strong> Öffne im Popup oder in der Seitenleiste den Abschnitt
+					„Sperrliste“ und klicke auf „Zur Sperrliste hinzufügen“. Gib die nötigen URL-Muster ein, eines
+					pro Zeile.
+				</li>
+				<li>
+					<strong>Aus dem aktuellen Tab:</strong> Klicke mit der rechten Maustaste auf den Tab und wähle
+					„Zur Sperrliste hinzufügen“. Die Domain der aktuellen Seite kommt sofort in die Liste.
+				</li>
+			</ul>
+			<p>
+				Änderungen gelten für bereits geöffnete Tabs: Nach dem Hinzufügen oder Ändern einer Regel
+				verteilt die Erweiterung die Tabs neu, wenn die automatische Gruppierung an ist.
+			</p>
+
+			<h4>Wann du sie verwenden solltest</h4>
+			<p>Die Sperrliste solltest du hinzufügen, wenn:</p>
+			<ul class="help-notes">
+				<li>
+					<strong>Eine Website immer getrennt bleiben soll.</strong> Zum Beispiel E-Mail, Messenger,
+					Passwortmanager oder Verwaltungspanel, die du nicht mit Arbeits- oder Unterhaltungsgruppen
+					mischen möchtest.
+				</li>
+				<li>
+					<strong>Du einen Teil einer großen Regel ausschließen willst.</strong> Zum Beispiel hast du
+					eine Regel für alle Google-Dienste oder eine Auffangregel <code>*</code>, aber YouTube oder
+					E-Mail sollen ungruppiert bleiben.
+				</li>
+				<li>
+					<strong>Die Gruppierung in einem bestimmten Bereich einer Website stört.</strong> Dann gib
+					nicht die ganze Domain an, sondern einen Pfad: <code>site.com/admin/*</code>.
+				</li>
+				<li>
+					<strong>Tabs dieser Website nicht zur Schwelle zählen sollen.</strong> Tabs aus der Sperrliste
+					zählen nicht bei der Mindestanzahl Tabs für Gruppen mit.
+				</li>
+			</ul>
+			<p>Verwende die Sperrliste nicht, wenn:</p>
+			<ul class="help-notes">
+				<li>du mehrere Websites in einer benannten Gruppe sammeln willst — dafür passt eine normale Regel;</li>
+				<li>
+					du eine von Hand erstellte Gruppe als Ganzes schützen willst — dafür sind geschützte Gruppen
+					da;
+				</li>
+				<li>
+					du die automatische Gruppierung ganz abschalten willst — dafür gibt es den allgemeinen Schalter
+					für die automatische Gruppierung.
+				</li>
+			</ul>
+		</section>
+
+		<section class="help-section">
+			<h2>Tastenkürzel</h2>
+			<p>
+				Tastenkürzel geben Zugriff auf die Aktionen von Smarty Tabs direkt von der Tastatur, ohne Popup
+				oder Seitenleiste zu öffnen. Standardmäßig ist keine Taste belegt. Du kannst sie im Abschnitt
+				„Erweitert“ festlegen: Klicke auf die Zeile „Tastenkürzel“ oder auf die Schaltfläche „Einrichten“.
+				In Firefox öffnet sich die Seite für Tastenkürzel des Add-on-Managers, in Chrome öffnet sich
+				<code>chrome://extensions/shortcuts</code>.
+			</p>
+
+			<p>
+				<strong>Open Smarty Tabs</strong> - öffnet das Popup der Erweiterung. Den Befehl fügt der Browser
+				selbst hinzu, deshalb steht er immer in der Liste.
+			</p>
+			<p>
+				<strong>Turn auto-grouping on or off</strong> - schaltet die automatische Gruppierung ein und
+				aus, wie der Schalter im Popup. Beim Einschalten verteilt die Erweiterung sofort die offenen
+				Tabs des aktuellen Fensters auf Gruppen. Beim Ausschalten bleiben bereits gebildete Gruppen
+				bestehen. Empfohlene Tastenkombination: <code>Ctrl+Alt+G</code>
+			</p>
+			<p>
+				<strong>Group all tabs now</strong> - geht durch alle Tabs des aktuellen Fensters und verteilt
+				sie auf Gruppen, auch Tabs, die im Hintergrund geöffnet sind. Wirkt wie die Schaltfläche „Tabs
+				gruppieren“. Geschützte Gruppen lässt der Befehl unberührt. Empfohlene Tastenkombination:
+				<code>Alt+G</code>
+			</p>
+			<p>
+				<strong>Ungroup all tabs</strong> - nimmt Tabs im aktuellen Fenster aus Gruppen heraus.
+				Geschützte Gruppen bleiben, wie sie sind. Empfohlene Tastenkombination: <code>Alt+U</code>
+			</p>
+			<p>
+				<strong>Collapse or expand all groups</strong> - klappt alle Gruppen außer der aktiven ein. Ein
+				zweiter Druck klappt sie wieder aus. Die aktive Gruppe klappt der Befehl nicht ein: Sonst würde
+				der Browser den aktiven Tab aus der Gruppe verschieben. Empfohlene Tastenkombination:
+				<code>Alt+C</code>
+			</p>
+			<p>
+				<strong>Move tab to its group's window</strong> - verschiebt den aktiven Tab in ein anderes
+				Fenster, in dem es schon eine Gruppe mit demselben Namen gibt, und fügt ihn dieser Gruppe hinzu.
+				Gibt es keine solche Gruppe oder ist der Tab angeheftet, passiert nichts. Empfohlene
+				Tastenkombination: <code>Ctrl+Alt+M</code>
+			</p>
+			<p>
+				<strong>Switch to previous tab</strong> - wechselt im selben Fenster zu dem Tab, der vor dem
+				aktuellen aktiv war. Ein zweiter Druck führt zurück. Ist der vorherige Tab geschlossen oder in
+				ein anderes Fenster verschoben, tut der Befehl nichts. Eine eingeklappte Gruppe mit dem
+				gesuchten Tab klappt auf. Empfohlene Tastenkombination: <code>Alt+Z</code>
+			</p>
+			<p>
+				<strong>New tab in the active group</strong> - öffnet einen neuen Tab in der Gruppe des aktiven
+				Tabs und wechselt sofort dorthin. Ist der aktive Tab angeheftet oder in keiner Gruppe, öffnet
+				sich ein normaler neuer Tab. Eine eingeklappte Gruppe klappt auf, und die Einstellung „Neue Tabs
+				neben dem aktuellen öffnen“ entscheidet, ob der neue Tab neben dem aktuellen oder am Ende der
+				Gruppe landet. Empfohlene Tastenkombination: <code>Alt+N</code>
+			</p>
+		</section>
+	</main>
+	<script type="module" src="./main.ts"></script>
+</body>
+
+</html>

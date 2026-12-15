@@ -1,0 +1,78 @@
+/**
+ * Design tokens.
+ *
+ * Every colour in the popup and sidebar comes from here, so the light and dark
+ * themes are one set of names resolved by `light-dark()` instead of two
+ * palettes kept in sync by hand. `color-scheme` makes the browser follow the
+ * OS setting and also themes native controls (scrollbars, number spinners,
+ * selects) without extra rules.
+ *
+ * Surfaces are a 400px popup and a resizable sidebar; both render the same
+ * settings screen, so spacing is tuned for the narrower of the two.
+ */
+
+:root {
+	color-scheme: light dark;
+
+	/* Surfaces */
+	--bg: light-dark(#f1f2f5, #17181c);
+	--surface: light-dark(#ffffff, #202226);
+	--surface-sunken: light-dark(#f4f5f7, #26282e);
+	--surface-raised: light-dark(#f9fafb, #2a2c31);
+	--border: light-dark(#e1e4e9, #33363d);
+	--border-strong: light-dark(#cdd1d8, #464a52);
+
+	/* Text */
+	--text: light-dark(#000000, #e8eaee);
+	--text-muted: light-dark(#5c6370, #9aa1ad);
+	--text-faint: light-dark(#868d99, #767d89);
+
+	/* Accent */
+	--accent: light-dark(#2a6cfb, #6f9dff);
+	--accent-hover: light-dark(#1d4ed8, #86adff);
+	--accent-text: light-dark(#ffffff, #10131a);
+	--accent-soft: light-dark(#e9f0ff, #22304a);
+
+	/* Feedback */
+	--danger: light-dark(#d92d20, #ff6f66);
+	--danger-soft: light-dark(#fdecea, #3a2320);
+	--success: light-dark(#087443, #4ade80);
+	--success-soft: light-dark(#e7f6ee, #1d3328);
+	--warning: light-dark(#b54708, #fdb022);
+	--warning-soft: light-dark(#fef4e6, #3a2c18);
+
+	/* Controls */
+	--control-track: light-dark(#d5d9e0, #3b3f47);
+	--switch-thumb: light-dark(#ffffff, #f4f5f7);
+	/* The checked track stays a deep blue in both themes so the white thumb
+     keeps its contrast; `--accent` is the text and button colour. */
+	--switch-on: light-dark(#2a6cfb, #3f6fd8);
+
+	/* Shape */
+	--radius-sm: 6px;
+	--radius-md: 8px;
+	--radius-lg: 12px;
+	--radius-pill: 999px;
+
+	/* Spacing */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+
+	/* Type */
+	--font-sans: "Inter", -apple-system, blinkmacsystemfont, "Segoe UI", system-ui, sans-serif;
+	--fs-xs: 11px;
+	--fs-sm: 12px;
+	--fs-md: 13px;
+	--fs-lg: 15px;
+
+	/* Depth */
+	--shadow-soft: 0 1px 2px light-dark(rgb(16 24 40 / 8%), rgb(0 0 0 / 40%));
+	--focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+
+	/* Rhythm */
+	--transition: 120ms ease;
+}

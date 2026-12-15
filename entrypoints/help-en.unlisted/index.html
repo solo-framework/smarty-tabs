@@ -1,0 +1,343 @@
+<!doctype html>
+<!--
+  The complete help page for the English interface.
+-->
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>How to use — Smarty Tabs</title>
+	<link rel="stylesheet" href="/fonts/inter.css" />
+</head>
+
+<body>
+	<main class="help-page">
+		<h1>How to use Smarty Tabs</h1>
+
+		<section class="help-section">
+			<h2>Grouping</h2>
+
+			<h3 id="">Group tabs automatically</h3>
+			<p>
+				When the setting is on, the extension distributes tabs into groups automatically: when a tab
+				opens, navigates to another address, or when the browser starts and restores a session. Right
+				after you turn it on, the extension goes through the open tabs in the current window and
+				groups them.
+			</p>
+			<p>
+				When it is off, groups that are already there stay in place; only automatic grouping stops.
+			</p>
+
+			<h3 id="group-by">Group by</h3>
+			<p>
+				The setting defines the rules for grouping tabs. The group title is visible in the tab strip.
+			</p>
+
+			<h4>Rules only</h4>
+			<p>
+				Tabs are grouped only by your rules: everything that matches a rule goes into a group. Other
+				tabs stay ungrouped unless you have created a catch-all rule (see below). Rules have the
+				highest priority.
+			</p>
+			<p>
+				The idea is full manual control: only what you described yourself goes into groups. For
+				example, you create a rule called Video and add youtube.com, vimeo.com and rutube.com to the
+				URL Patterns field. A group called "Video" appears, and tabs with those domains are added to
+				it automatically.
+			</p>
+
+			<h4>Domains</h4>
+			<p>
+				Regular grouping by site. Everything that belongs to one site goes together: google.com,
+				mail.google.com and docs.google.com end up in one group. But rules still come first: if a site
+				matches a rule, the tab goes to the rule's group rather than the domain group.
+			</p>
+			<p>
+				The group title is the domain without the subdomain: <code>example.com</code> and
+				<code>blog.example.com</code> give one group, "Example". Compound endings are taken into
+				account: <code>example.co.uk</code> gives the group "Example", not "Co.uk".
+			</p>
+
+			<h4>Subdomains</h4>
+			<p>
+				The group title is the full host name without the ending: <code>example.com</code> and
+				<code>blog.example.com</code> give two groups, "Example" and "Blog.example". Exception:
+				www.example.com and example.com still count as the same site, so they end up in one group.
+			</p>
+
+			<h3>Protected groups</h3>
+			<p>
+				A protected group is a group that the extension does not touch when it distributes tabs into
+				groups automatically. The list of such groups is shown in the "Protected groups" setting in
+				the "Grouping" section.
+			</p>
+
+			<h4>How it works</h4>
+			<p>
+				Automatic grouping distributes tabs by domain and by rules. For example, a group holds all
+				tabs with the domain google.com, and in one of them you navigate to amazon.com: the extension
+				moves that tab to the domain group or the rule group.
+			</p>
+			<p>How protection works:</p>
+			<ul class="help-notes">
+				<li>when a tab opens a site with a different domain, the tab does not move to another group;</li>
+				<li>the extension does not disband the group when it has fewer tabs than "Minimum tabs for a group";</li>
+				<li>the "Group tabs" and "Ungroup all" buttons do not affect the group.</li>
+			</ul>
+			<p>
+				Everything else works as usual. The group collapses, takes part in sorting and numbering.
+				Protection is responsible for the group's composition and existence, not for how it looks.
+			</p>
+			<p>
+				On the first install the extension adds every group that is already in the browser to the
+				list itself. That way a manual layout survives the first launch. Extra entries are removed
+				with the cross.
+			</p>
+
+			<h4>When it can be useful</h4>
+			<ul class="help-cases">
+				<li>
+					Project: a task in a tracker, a repository, documentation and a test environment. Different
+					sites, one topic; automatic grouping would spread them by domain.
+				</li>
+				<li>
+					Working with a client: one client's mail, CRM and chat are kept together. When the work is
+					done, the whole group can be closed.
+				</li>
+				<li>
+					An "Inbox" group: tabs are put there as you work and sorted out later. Otherwise they would
+					drift to their own domains.
+				</li>
+				<li>
+					A reading list: articles from different sites, saved for later, stay together.
+				</li>
+			</ul>
+			<p>
+				You can create any group put together by meaning rather than by rules or a site's domain name.
+			</p>
+
+			<h4>How to protect a group</h4>
+			<p>From the tab menu:</p>
+			<ol>
+				<li>Right-click a tab inside a group.</li>
+				<li>Choose "Protect group from auto-grouping".</li>
+			</ol>
+			<p>From settings:</p>
+			<p>
+				in the "Grouping" section click "Create protected group", enter a name and click "Create". A new
+				tab opens in the new group, and the name goes into the list right away. If a group with that
+				name already exists in this window, a warning appears and nothing is created. The name "System"
+				is reserved for the browser's system pages.
+			</p>
+			<p>What is important to know:</p>
+			<ul class="help-notes">
+				<li>
+					Protection is tied to the title. An unnamed group has no title, so it cannot be protected.
+				</li>
+				<li>
+					Renaming a group keeps the protection: the entry in the list follows the new name. If a
+					group in another window has the same name, the old entry stays — it belongs to that group.
+					An empty name and "System" remove the protection.
+				</li>
+				<li>Numbering groups does not remove the protection: it only changes the prefix in the title.</li>
+			</ul>
+
+			<h4>How to remove group protection</h4>
+			<ol>
+				<li>Open "Protected groups" in the "Grouping" section.</li>
+				<li>Click the cross next to the name.</li>
+			</ol>
+			<p>
+				If automatic grouping is on, the extension immediately distributes the tabs of that group
+				again. The tabs go to their domains, and the group may disappear if fewer than the minimum
+				remain. When grouping is off, nothing changes.
+			</p>
+
+			<h3>What else affects grouping</h3>
+			<ul class="help-notes">
+				<li>
+					<strong>Rules come before the domain.</strong> If a tab matches a rule, it goes to the rule's
+					group, in any mode, including "Domains" and "Subdomains".
+				</li>
+				<li>
+					<strong>Catch-all rule.</strong> A rule with the pattern <code>*</code> collects what did not
+					get into any group: in "Rules only" mode, tabs without a rule of their own; in "Domains" and
+					"Subdomains" modes, tabs that did not reach the minimum for a group of their own.
+					<p>
+						How to create it: like a normal rule: "Custom Rules" → "Add New Rule", a name (for
+						example, "Other") and * in the patterns field.
+					</p>
+					What is worth knowing:
+					<ul>
+						<li>
+							Exceptions are written in the same field on a second line with !: for example, * and
+							!github.com means everything except GitHub.
+						</li>
+						<li>The "Minimum tabs for a group" threshold does not apply to the catch-all rule.</li>
+						<li>
+							The blacklist is still stronger: a blocked domain will not be taken even by the
+							catch-all rule.
+						</li>
+					</ul>
+				</li>
+				<li>
+					<strong>Browser system pages.</strong> Settings, the new tab page and other internal pages go
+					into the "System" group if "Browser pages in a "System" group" is on. The catch-all rule does
+					not take them.
+				</li>
+				<li>
+					<strong>Minimum tabs.</strong> A group appears when it has as many tabs as set in "Minimum
+					tabs for a group" (2 by default); below the threshold the group is disbanded.
+				</li>
+			</ul>
+
+			<h3 id="blacklist">Blacklist</h3>
+			<p>
+				The <strong>blacklist</strong> keeps the pages you list out of tab groups for good. If a tab
+				matches a blacklist rule, Smarty Tabs leaves it ungrouped: it does not create a domain group
+				for it, does not add it to groups of custom rules and does not take it into the catch-all
+				group (for example, <code>*</code>). If such a tab was already in a group, the extension
+				removes it from there during grouping.
+			</p>
+			<p>
+				The blacklist does not block sites or close tabs; it only excludes them from automatic
+				grouping.
+			</p>
+
+			<h4>How it works</h4>
+			<p>
+				A blacklist rule is checked before normal grouping rules and before the "Domains" and
+				"Subdomains" modes. That is why the blacklist is stronger than a custom rule: even if a page
+				matches both a normal rule and the blacklist, it stays outside groups.
+			</p>
+			<p>The blacklist uses the same patterns as normal rules:</p>
+			<ul class="help-notes">
+				<li>domain: <code>youtube.com</code>;</li>
+				<li>subdomains: <code>*.youtube.com</code>;</li>
+				<li>path: <code>example.com/admin/*</code>;</li>
+				<li>page by title: <code>title:Page title</code>;</li>
+				<li>
+					exception from a rule: <code>*.example.com</code> together with
+					<code>!docs.example.com</code>.
+				</li>
+			</ul>
+			<p>
+				A blacklist rule has no name, group color or minimum number of tabs: it creates nothing and
+				only forbids grouping. You can turn it off temporarily with the "Enabled" switch, and change
+				or delete it in the "Blacklist" section.
+			</p>
+			<p>
+				If a tab is in a protected group, the group's protection takes priority: the extension does
+				not touch its contents.
+			</p>
+
+			<h4>How to add</h4>
+			<ul class="help-notes">
+				<li>
+					<strong>From settings:</strong> open the "Blacklist" section in the popup or side panel and
+					click "Add to Blacklist". Enter the URL patterns you need, one per line.
+				</li>
+				<li>
+					<strong>From the current tab:</strong> right-click the tab and choose "Add to Blacklist". The
+					domain of the current page is added to the list right away.
+				</li>
+			</ul>
+			<p>
+				Changes apply to tabs that are already open: after adding or changing a rule, the extension
+				distributes the tabs again if automatic grouping is on.
+			</p>
+
+			<h4>When to use it</h4>
+			<p>Add a site to the blacklist if:</p>
+			<ul class="help-notes">
+				<li>
+					<strong>The site should always stay separate.</strong> For example, mail, a messenger, a
+					password manager or an admin panel that you do not want to mix with work or entertainment
+					groups.
+				</li>
+				<li>
+					<strong>You want to exclude part of a big rule.</strong> For example, you have a rule for all
+					Google services or a catch-all <code>*</code> group, but YouTube or mail should stay
+					ungrouped.
+				</li>
+				<li>
+					<strong>Grouping gets in the way in a specific section of a site.</strong> Then specify a
+					path instead of the whole domain: <code>site.com/admin/*</code>.
+				</li>
+				<li>
+					<strong>Tabs of this site should not count toward the threshold.</strong> Tabs from the
+					blacklist do not take part in counting the minimum number of tabs for groups.
+				</li>
+			</ul>
+			<p>Do not use the blacklist if:</p>
+			<ul class="help-notes">
+				<li>you need to collect several sites into one named group — a normal rule will do;</li>
+				<li>you need to protect a group you created by hand as a whole — protected groups are for that;</li>
+				<li>
+					you need to turn automatic grouping off completely — there is a general automatic grouping
+					switch for that.
+				</li>
+			</ul>
+		</section>
+
+		<section class="help-section">
+			<h2>Keyboard shortcuts</h2>
+			<p>
+				Keyboard shortcuts give access to Smarty Tabs actions straight from the keyboard, without
+				opening the popup or the side panel. By default no key is assigned. You can assign them in the
+				"Advanced" section: click the "Keyboard shortcuts" row or the "Set up" button. In Firefox the
+				add-on manager's shortcut page opens, in Chrome
+				<code>chrome://extensions/shortcuts</code> opens.
+			</p>
+
+			<p>
+				<strong>Open Smarty Tabs</strong> - opens the extension popup. The browser itself adds the
+				command, so it is always in the list.
+			</p>
+			<p>
+				<strong>Turn auto-grouping on or off</strong> - turns automatic grouping on and off, like the
+				switch in the popup. When turned on, the extension immediately distributes the open tabs of the
+				current window into groups. When turned off, groups that are already assembled stay in place.
+				Recommended shortcut: <code>Ctrl+Alt+G</code>
+			</p>
+			<p>
+				<strong>Group all tabs now</strong> - goes through all tabs of the current window and
+				distributes them into groups, including tabs opened in the background. Works like the "Group
+				tabs" button. The command does not touch protected groups. Recommended shortcut:
+				<code>Alt+G</code>
+			</p>
+			<p>
+				<strong>Ungroup all tabs</strong> - removes tabs from groups in the current window. Protected
+				groups stay as they are. Recommended shortcut: <code>Alt+U</code>
+			</p>
+			<p>
+				<strong>Collapse or expand all groups</strong> - collapses all groups except the active one.
+				Pressing it again expands them back. The command does not collapse the active group: otherwise
+				the browser would move the active tab out of the group. Recommended shortcut:
+				<code>Alt+C</code>
+			</p>
+			<p>
+				<strong>Move tab to its group's window</strong> - moves the active tab to another window where a
+				group with the same title already exists, and adds it to that group. If there is no such group
+				or the tab is pinned, nothing happens. Recommended shortcut: <code>Ctrl+Alt+M</code>
+			</p>
+			<p>
+				<strong>Switch to previous tab</strong> - switches to the tab that was active before the
+				current one, in the same window. Pressing it again returns back. If the previous tab is closed
+				or moved to another window, the command does nothing. A collapsed group with the needed tab
+				expands. Recommended shortcut: <code>Alt+Z</code>
+			</p>
+			<p>
+				<strong>New tab in the active group</strong> - opens a new tab in the group of the active tab
+				and switches to it right away. If the active tab is pinned or not in a group, a regular new tab
+				opens. A collapsed group expands, and the "Open new tabs next to the current one" setting
+				decides whether the new tab goes next to the current one or at the end of the group.
+				Recommended shortcut: <code>Alt+N</code>
+			</p>
+		</section>
+	</main>
+	<script type="module" src="./main.ts"></script>
+</body>
+
+</html>
