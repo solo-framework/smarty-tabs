@@ -52,8 +52,11 @@ a group carrying it. The browser reports the title on every keystroke while it
 is being edited, including a temporary empty value or "System". Those values
 never replace the last meaningful name while the group exists, however long
 the field stays empty, so the entry keeps the previous name until a usable
-title is typed and then follows it. Remove an entry explicitly with its cross
-to resume auto-grouping. Renames made while the extension is disabled are not
+title is typed and then follows it. The list stores names, not group instances:
+when a group disappears (for example, all its tabs are closed or the browser
+removes it), its entry stays and will protect any new group created with that
+name. Remove an entry explicitly with its cross to resume auto-grouping.
+Renames made while the extension is disabled are not
 seen — protect the group again from the tab's context menu. Renaming never
 rearranges the strip.
 

@@ -115,6 +115,9 @@ hand.
 - Protected groups are skipped by automatic grouping, **Group tabs**, and
   **Ungroup all**. Remove an entry from the protected list to hand the group
   back to automatic grouping.
+- The list stores names, not groups: an entry stays after its group is gone
+  (for example, when all its tabs are closed) and protects any new group with
+  the same name again. Remove it with its cross to end that protection.
 
 ### Blacklist
 

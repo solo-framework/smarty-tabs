@@ -118,4 +118,19 @@ describe("UI-03 — help page", () => {
 		// One term everywhere: the interface calls them protected, not excluded.
 		expect(page.toLowerCase()).not.toMatch(/исключ[её]нн/)
 	})
+
+	it("UI-03-T9 — every help page says the entry outlives the group", () => {
+		const expected: Record<string, string> = {
+			ru: "В списке хранятся названия, а не сами группы",
+			en: "The list stores names, not groups",
+			de: "Die Liste speichert Namen, keine Gruppen",
+			es: "La lista guarda nombres, no grupos"
+		}
+
+		for (const [locale, phrase] of Object.entries(expected)) {
+			const path =
+				locale === "ru" ? HELP_PAGE : `entrypoints/help-${locale}.unlisted/index.html`
+			expect(read(path), locale).toContain(phrase)
+		}
+	})
 })
