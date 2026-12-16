@@ -16,6 +16,7 @@ import {
 } from "../utils/ProtectedGroupName"
 import { getGroupColor, groupColorMapping, updateGroupColor } from "../utils/storage"
 import { stripIndexPrefix } from "../utils/TitlePrefix"
+import { runInWindowQueues, windowQueue } from "../utils/WindowQueue"
 import { withTabEditRetry } from "../utils/withTabEditRetry"
 import { type MatchedRule, rulesService } from "./RulesService"
 import { settings, tabGroupState } from "./Settings"
@@ -47,19 +48,8 @@ class TabGroupServiceSimplified {
 	private processingTabs = new Set<number>()
 	// ponytail: entries for closed tabs linger until the service worker restarts; tiny
 	private refileTimes = new Map<number, number[]>()
-	private bulkOperationInProgress = false
-
-	/**
-	 * Tail of the grouping queue of each window.
-	 *
-	 * A restored session opens dozens of tabs at once, and the browser does not
-	 * wait for one `tabs.onCreated` handler before firing the next. Every handler
-	 * used to read "no group with this title yet" before any of them created one,
-	 * so each tab ended up in a group of its own (ATG-05). Filing tabs of one
-	 * window one after another makes the read-then-create sequence atomic, while
-	 * separate windows still proceed independently.
-	 */
-	private groupingQueues = new Map<number, Promise<void>>()
+	/** Windows currently running a multi-tab grouping pass. */
+	private bulkOperationWindows = new Set<number>()
 
 	markAsNewTab(tabId: number): void {
 		this.recentlyCreatedTabIds.add(tabId)
@@ -126,20 +116,16 @@ class TabGroupServiceSimplified {
 	}
 
 	/**
-	 * Runs `work` after every grouping job already queued for the window.
+	 * Runs `work` after every strip-changing job already queued for the window.
 	 * Failures do not block the jobs behind them: the next one starts anyway.
 	 */
-	private runInGroupingQueue<T>(windowId: number, work: () => Promise<T>): Promise<T> {
-		const previous = this.groupingQueues.get(windowId) ?? Promise.resolve()
-		const run = previous.then(work, work)
-		this.groupingQueues.set(
-			windowId,
-			run.then(
-				() => undefined,
-				() => undefined
-			)
-		)
-		return run
+	private runInWindowQueue<T>(windowId: number, work: () => Promise<T>): Promise<T> {
+		return windowQueue.run(windowId, work)
+	}
+
+	private async getCurrentWindowId(): Promise<number> {
+		const current = await browser.windows.getCurrent()
+		return current?.id ?? 0
 	}
 
 	/**
@@ -162,16 +148,49 @@ class TabGroupServiceSimplified {
 			// The window only picks the queue. The tab is read again inside it, so a
 			// navigation that arrives while waiting is not filed by stale data.
 			const tab = await browser.tabs.get(tabId)
-			return await this.runInGroupingQueue(tab.windowId, async () => {
-				const result = await this._doHandleTabUpdate(tabId, forceGrouping)
-				if (result && !this.bulkOperationInProgress) {
-					await tabSortService.applySorting()
-				}
-				return result
-			})
+			return await this.runInWindowQueue(tab.windowId, () =>
+				this.handleTabUpdateWork(tabId, forceGrouping, tab.windowId)
+			)
 		} catch (error) {
 			console.error(`[TabGroupService] Error processing tab ${tabId}:`, error)
 			return false
+		} finally {
+			this.processingTabs.delete(tabId)
+		}
+	}
+
+	/** The filing pass plus its sort, already inside the window queue. */
+	private async handleTabUpdateWork(
+		tabId: number,
+		forceGrouping: boolean,
+		windowId: number
+	): Promise<boolean> {
+		try {
+			const result = await this._doHandleTabUpdate(tabId, forceGrouping)
+			if (result && !this.bulkOperationWindows.has(windowId)) {
+				await tabSortService.applySortingInQueue(windowId)
+			}
+			return result
+		} catch (error) {
+			console.error(`[TabGroupService] Error processing tab ${tabId}:`, error)
+			return false
+		}
+	}
+
+	/** Handles one tab of a bulk pass while the same queue is already held. */
+	private async handleTabUpdateInQueue(
+		tabId: number,
+		forceGrouping: boolean,
+		windowId: number
+	): Promise<boolean> {
+		if (!forceGrouping && !tabGroupState.autoGroupingEnabled) return false
+		if (this.processingTabs.has(tabId)) {
+			console.log(`[TabGroupService] Tab ${tabId} already being processed, skipping`)
+			return false
+		}
+		this.processingTabs.add(tabId)
+		try {
+			return await this.handleTabUpdateWork(tabId, forceGrouping, windowId)
 		} finally {
 			this.processingTabs.delete(tabId)
 		}
@@ -420,7 +439,7 @@ class TabGroupServiceSimplified {
 		let tabId: number | null = null
 		let created: { groupId: number; tabId: number }
 		try {
-			created = await this.runInGroupingQueue(windowId, async () => {
+			created = await this.runInWindowQueue(windowId, async () => {
 				// Re-checked inside the queue: a group can appear while the dialog is
 				// open, and the check outside is only the fast path.
 				if (await this.hasGroupNamed(title, windowId)) {
@@ -481,7 +500,7 @@ class TabGroupServiceSimplified {
 		}
 
 		try {
-			await tabSortService.applySorting()
+			await tabSortService.applySorting(windowId)
 		} catch (error) {
 			console.error(`[TabGroupService] Could not sort after creating "${title}":`, error)
 		}
@@ -545,7 +564,7 @@ class TabGroupServiceSimplified {
 
 		let tabId: number
 		try {
-			tabId = await this.runInGroupingQueue(targetWindowId, async () => {
+			tabId = await this.runInWindowQueue(targetWindowId, async () => {
 				const tab = await browser.tabs.create({
 					windowId: targetWindowId,
 					openerTabId,
@@ -580,7 +599,7 @@ class TabGroupServiceSimplified {
 		}
 
 		try {
-			await tabSortService.applySorting()
+			await tabSortService.applySorting(targetWindowId)
 		} catch (error) {
 			console.error("[TabGroupService] Could not sort after opening the new tab:", error)
 		}
@@ -697,38 +716,52 @@ class TabGroupServiceSimplified {
 		const moves = await this.planGroupConsolidation()
 		if (moves.length === 0) return { movedTabs: 0, movedGroups: 0 }
 
-		this.bulkOperationInProgress = true
+		const windowIds = moves.flatMap(move => [move.fromWindowId, move.toWindowId])
 		try {
-			let movedTabs = 0
-			let movedGroups = 0
-
-			for (const move of moves) {
+			return await runInWindowQueues(windowIds, async () => {
+				for (const windowId of windowIds) this.bulkOperationWindows.add(windowId)
 				try {
-					const target = (
-						await browser.tabGroups.query({ windowId: move.toWindowId })
-					).find(group => stripIndexPrefix(group.title || "") === move.title)
-					if (!target) continue
+					let movedTabs = 0
+					let movedGroups = 0
 
-					const tabIds = move.tabIds as [number, ...number[]]
-					await withTabEditRetry(() =>
-						browser.tabs.move(tabIds, { windowId: move.toWindowId, index: -1 })
+					for (const move of moves) {
+						try {
+							const target = (
+								await browser.tabGroups.query({ windowId: move.toWindowId })
+							).find(group => stripIndexPrefix(group.title || "") === move.title)
+							if (!target) continue
+
+							const tabIds = move.tabIds as [number, ...number[]]
+							await withTabEditRetry(() =>
+								browser.tabs.move(tabIds, {
+									windowId: move.toWindowId,
+									index: -1
+								})
+							)
+							await withTabEditRetry(() =>
+								browser.tabs.group({ tabIds, groupId: target.id })
+							)
+
+							movedTabs += move.tabIds.length
+							movedGroups += 1
+						} catch (error) {
+							// One group failing shouldn't strand the rest half-done
+							console.error(
+								`[TabGroupService] Could not consolidate "${move.title}":`,
+								error
+							)
+						}
+					}
+
+					console.log(
+						`[TabGroupService] Consolidated ${movedGroups} group(s), ${movedTabs} tab(s)`
 					)
-					await withTabEditRetry(() => browser.tabs.group({ tabIds, groupId: target.id }))
-
-					movedTabs += move.tabIds.length
-					movedGroups += 1
-				} catch (error) {
-					// One group failing shouldn't strand the rest half-done
-					console.error(`[TabGroupService] Could not consolidate "${move.title}":`, error)
+					return { movedTabs, movedGroups }
+				} finally {
+					for (const windowId of windowIds) this.bulkOperationWindows.delete(windowId)
 				}
-			}
-
-			console.log(
-				`[TabGroupService] Consolidated ${movedGroups} group(s), ${movedTabs} tab(s)`
-			)
-			return { movedTabs, movedGroups }
+			})
 		} finally {
-			this.bulkOperationInProgress = false
 			await tabSortService.applySorting()
 		}
 	}
@@ -784,10 +817,32 @@ class TabGroupServiceSimplified {
 			const tab = await browser.tabs.get(tabId)
 			if (tab.pinned) return { moved: false, reason: "pinned" }
 
+			if (typeof tab.windowId === "number") {
+				return await this.runInWindowQueue(tab.windowId, () =>
+					this.moveTabToItsGroupWindowInQueue(tabId)
+				)
+			}
+			return await this.moveTabToItsGroupWindowInQueue(tabId)
+		} catch (error) {
+			console.error(
+				`[TabGroupService] Error moving tab ${tabId} to its group's window:`,
+				error
+			)
+			return { moved: false, reason: "no-group" }
+		}
+	}
+
+	private async moveTabToItsGroupWindowInQueue(
+		tabId: number
+	): Promise<{ moved: boolean; reason?: "pinned" | "no-title" | "no-group" }> {
+		try {
+			const tab = await browser.tabs.get(tabId)
+			if (tab.pinned) return { moved: false, reason: "pinned" }
+
 			const title = await this.getExpectedGroupTitle(tab)
 			if (!title) return { moved: false, reason: "no-title" }
 
-			const groups = await browser.tabGroups.query({})
+			const groups = await browser.tabGroups!.query({})
 			const candidates = groups.filter(
 				group =>
 					group.windowId !== tab.windowId && stripIndexPrefix(group.title || "") === title
@@ -932,7 +987,7 @@ class TabGroupServiceSimplified {
 
 		// Every grouping path ends here, so this queue is what keeps two tabs of a
 		// restored session from creating the same group twice (ATG-05).
-		return this.runInGroupingQueue(tab.windowId, () =>
+		return this.runInWindowQueue(tab.windowId, () =>
 			this.moveTabToTargetGroupNow(
 				tabId,
 				tab,
@@ -1107,11 +1162,20 @@ class TabGroupServiceSimplified {
 
 				let shouldGroup = false
 				if (customRule) {
-					const matchingRule = await rulesService.findMatchingRule(
-						otherTab.url || "",
-						otherTab.title
-					)
-					shouldGroup = !!matchingRule && matchingRule.name === customRule.name
+					const isCatchAll = rulesService.isCatchAllRule(customRule)
+					if (
+						isCatchAll &&
+						(await rulesService.findMatchingRule(otherTab.url || "", otherTab.title))
+					) {
+						continue
+					}
+					const matchingRule = isCatchAll
+						? await rulesService.findCatchAllRule(otherTab.url || "", otherTab.title)
+						: await rulesService.findMatchingRule(otherTab.url || "", otherTab.title)
+					const matchGroupName = matchingRule
+						? matchingRule.effectiveGroupName || matchingRule.name
+						: null
+					shouldGroup = !!matchingRule && matchGroupName === expectedTitle
 				} else {
 					const includeSubDomain = tabGroupState.groupByMode === "subdomain"
 					const domain = extractDomain(otherTab.url || "", includeSubDomain)
@@ -1173,8 +1237,12 @@ class TabGroupServiceSimplified {
 		if (!tabGroupState.autoGroupingEnabled) {
 			return false
 		}
+		const windowId = await this.getCurrentWindowId()
+		return this.runInWindowQueue(windowId, () => this.groupAllTabsInQueue(windowId))
+	}
 
-		this.bulkOperationInProgress = true
+	private async groupAllTabsInQueue(windowId: number): Promise<boolean> {
+		this.bulkOperationWindows.add(windowId)
 		try {
 			console.log(`[TabGroupService] Starting bulk grouping`)
 
@@ -1190,24 +1258,24 @@ class TabGroupServiceSimplified {
 					// Handle tabs with empty/undefined URLs as potential new tabs
 					if (!tab.url || tab.url === "") {
 						if (tabGroupState.groupNewTabs && tabGroupState.systemGroupEnabled) {
-							await this.moveTabToTargetGroup(tab.id, tab, "System", null, "grey")
+							await this.moveTabToTargetGroupNow(tab.id, tab, "System", null, "grey")
 						}
 						continue
 					}
 
-					await this.handleTabUpdate(tab.id)
+					await this.handleTabUpdateInQueue(tab.id, false, windowId)
 					await new Promise(resolve => setTimeout(resolve, 10))
 				}
 			}
 
 			console.log(`[TabGroupService] Bulk grouping completed`)
-			await tabSortService.applySorting()
+			await tabSortService.applySortingInQueue(windowId)
 			return true
 		} catch (error) {
 			console.error(`[TabGroupService] Error during bulk grouping:`, error)
 			return false
 		} finally {
-			this.bulkOperationInProgress = false
+			this.bulkOperationWindows.delete(windowId)
 		}
 	}
 
@@ -1215,7 +1283,12 @@ class TabGroupServiceSimplified {
 	 * Manually groups all tabs (ignores auto-group setting but respects groupNewTabs)
 	 */
 	async groupAllTabsManually(): Promise<boolean> {
-		this.bulkOperationInProgress = true
+		const windowId = await this.getCurrentWindowId()
+		return this.runInWindowQueue(windowId, () => this.groupAllTabsManuallyInQueue(windowId))
+	}
+
+	private async groupAllTabsManuallyInQueue(windowId: number): Promise<boolean> {
+		this.bulkOperationWindows.add(windowId)
 		try {
 			console.log(`[TabGroupService] Starting manual bulk grouping`)
 
@@ -1231,7 +1304,7 @@ class TabGroupServiceSimplified {
 					// Handle tabs with empty/undefined URLs as potential new tabs
 					if (!tab.url || tab.url === "") {
 						if (tabGroupState.groupNewTabs && tabGroupState.systemGroupEnabled) {
-							await this.moveTabToTargetGroup(tab.id, tab, "System", null, "grey")
+							await this.moveTabToTargetGroupNow(tab.id, tab, "System", null, "grey")
 						}
 						continue
 					}
@@ -1248,19 +1321,19 @@ class TabGroupServiceSimplified {
 						continue
 					}
 
-					await this.handleTabUpdate(tab.id, true)
+					await this.handleTabUpdateInQueue(tab.id, true, windowId)
 					await new Promise(resolve => setTimeout(resolve, 10))
 				}
 			}
 
 			console.log(`[TabGroupService] Manual bulk grouping completed`)
-			await tabSortService.applySorting()
+			await tabSortService.applySortingInQueue(windowId)
 			return true
 		} catch (error) {
 			console.error(`[TabGroupService] Error during manual bulk grouping:`, error)
 			return false
 		} finally {
-			this.bulkOperationInProgress = false
+			this.bulkOperationWindows.delete(windowId)
 		}
 	}
 
@@ -1268,6 +1341,11 @@ class TabGroupServiceSimplified {
 	 * Ungroups all tabs in the current window
 	 */
 	async ungroupAllTabs(): Promise<boolean> {
+		const windowId = await this.getCurrentWindowId()
+		return this.runInWindowQueue(windowId, () => this.ungroupAllTabsInQueue())
+	}
+
+	private async ungroupAllTabsInQueue(): Promise<boolean> {
 		try {
 			console.log(`[TabGroupService] Ungrouping all tabs`)
 			const tabs = await browser.tabs.query({ currentWindow: true })
@@ -1308,10 +1386,32 @@ class TabGroupServiceSimplified {
 			const group = groups.find(g => g.id === groupId)
 			if (!group) return false
 
+			const windowId = (group as { windowId?: number }).windowId
+			if (typeof windowId === "number") {
+				return await this.runInWindowQueue(windowId, () =>
+					this.checkGroupThresholdInQueue(groupId)
+				)
+			}
+			return await this.checkGroupThresholdInQueue(groupId)
+		} catch (error) {
+			console.error(`[TabGroupService] Error checking threshold:`, error)
+			return false
+		}
+	}
+
+	private async checkGroupThresholdInQueue(groupId: number): Promise<boolean> {
+		try {
+			if (!browser.tabGroups) return false
+
+			const groups = await browser.tabGroups.query({})
+			const group = groups.find(g => g.id === groupId)
+			if (!group) return false
+
 			let customRule: CustomRule | null = null
+			const title = stripIndexPrefix(group.title || "")
 			const customRules = rulesService.getCustomRules()
 			for (const rule of Object.values(customRules)) {
-				if (rule.enabled && rule.name === group.title) {
+				if (rule.enabled && rule.name === title) {
 					customRule = rule
 					break
 				}
@@ -1369,10 +1469,16 @@ class TabGroupServiceSimplified {
 				windowId: browser.windows.WINDOW_ID_CURRENT
 			})
 			console.log(`[TabGroupService] Checking ${groups.length} groups against threshold`)
+			if (groups.length === 0) return
 
-			for (const group of groups) {
-				await this.checkGroupThreshold(group.id)
-			}
+			const groupWindowId = (groups[0] as { windowId?: number }).windowId
+			const windowId =
+				typeof groupWindowId === "number" ? groupWindowId : await this.getCurrentWindowId()
+			await this.runInWindowQueue(windowId, async () => {
+				for (const group of groups) {
+					await this.checkGroupThresholdInQueue(group.id)
+				}
+			})
 		} catch (error) {
 			console.error(`[TabGroupService] Error checking all groups threshold:`, error)
 		}
@@ -1467,7 +1573,11 @@ class TabGroupServiceSimplified {
 			const newColorMapping = { ...colorMappingValue }
 
 			for (const group of groups) {
-				if (customRuleNames.has(group.title || "")) {
+				const title = stripIndexPrefix(group.title || "")
+				if (
+					customRuleNames.has(title) ||
+					(customRuleNames.size > 0 && (await this.isVariableRuleGroup(group, title)))
+				) {
 					continue
 				}
 
@@ -1490,6 +1600,33 @@ class TabGroupServiceSimplified {
 			console.error(`[TabGroupService] Error generating colors:`, error)
 			return false
 		}
+	}
+
+	/**
+	 * Whether a group belongs to a rule whose group title is produced from a
+	 * captured value (e.g. `foo` from `{sub}.reddit.com`) rather than the rule
+	 * name. Such a group keeps the rule's colour just like a named rule group.
+	 */
+	private async isVariableRuleGroup(
+		group: Browser.tabGroups.TabGroup,
+		title: string
+	): Promise<boolean> {
+		if (!title) return false
+		try {
+			const tabs = await browser.tabs.query({ groupId: group.id })
+			for (const tab of Array.isArray(tabs) ? tabs : []) {
+				const matched = await rulesService.findMatchingRule(tab.url || "", tab.title)
+				const effective = matched
+					? matched.effectiveGroupName || matched.name
+					: await rulesService
+							.findCatchAllRule(tab.url || "", tab.title)
+							.then(rule => (rule ? rule.effectiveGroupName || rule.name : null))
+				if (effective === title) return true
+			}
+		} catch (error) {
+			console.warn(`[TabGroupService] Failed to inspect group "${title}":`, error)
+		}
+		return false
 	}
 
 	/**
@@ -1623,17 +1760,18 @@ class TabGroupServiceSimplified {
 	}
 
 	/**
-	 * Collapses all groups
+	 * Collapses all groups in one window, or in every window when none is given.
 	 */
-	async collapseAllGroups(): Promise<boolean> {
+	async collapseAllGroups(windowId?: number): Promise<boolean> {
 		try {
 			if (!browser.tabGroups) return false
 
-			const groups = await browser.tabGroups.query({})
-			const [activeTab] = await browser.tabs.query({
-				active: true,
-				currentWindow: true
-			})
+			const groups = await browser.tabGroups.query(windowId === undefined ? {} : { windowId })
+			const [activeTab] = await browser.tabs.query(
+				windowId === undefined
+					? { active: true, currentWindow: true }
+					: { active: true, windowId }
+			)
 			const activeTabGroupId = activeTab?.groupId !== -1 ? activeTab?.groupId : null
 
 			for (const group of groups) {
@@ -1745,9 +1883,9 @@ class TabGroupServiceSimplified {
 
 			const activeGroupId = currentActiveTab.groupId
 
-			// Tab not in a group - collapse all groups
+			// Tab not in a group - collapse all groups of this window
 			if (!activeGroupId || activeGroupId === -1) {
-				await this.collapseAllGroups()
+				await this.collapseAllGroups(windowId)
 				return
 			}
 

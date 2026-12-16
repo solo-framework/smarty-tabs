@@ -1,368 +1,211 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_STATE } from "../types/storage"
+import { withTabEditRetry } from "../utils/withTabEditRetry"
+import { adoptState } from "./helpers/state"
+import { mockBrowser } from "./setup"
 
 /**
- * Tests for auto-collapse delay behavior.
- * These tests verify the debouncing and timing logic used in background.ts
- * for the auto-collapse feature.
+ * CR-10 — tests drive the real background tabs.onActivated listener and the
+ * real retry helper instead of re-implementing their logic in the test file.
  */
-describe("Auto-collapse delay behavior", () => {
-	beforeEach(() => {
-		vi.useFakeTimers()
+
+const h = vi.hoisted(() => ({
+	getGroupColor: vi.fn(),
+	updateGroupColor: vi.fn().mockResolvedValue(undefined),
+	initI18n: vi.fn().mockResolvedValue(undefined),
+	seedProtectedGroupsOnFirstRun: vi.fn().mockResolvedValue([]),
+	handleCommand: vi.fn(),
+	contextMenuInitialize: vi.fn().mockResolvedValue(undefined),
+	rulesGetCustomRules: vi.fn().mockReturnValue({})
+}))
+
+vi.mock("../utils/storage", async () => ({
+	...(await import("./helpers/storage")).settingsStorageItems(),
+	getGroupColor: h.getGroupColor,
+	updateGroupColor: h.updateGroupColor,
+	groupColorMapping: {
+		getValue: vi.fn().mockResolvedValue({}),
+		setValue: vi.fn().mockResolvedValue(undefined)
+	},
+	groupTitleById: {
+		getValue: vi.fn().mockResolvedValue({}),
+		setValue: vi.fn().mockResolvedValue(undefined),
+		watch: vi.fn(() => () => {})
+	},
+	cachedAiSuggestions: {
+		getValue: vi.fn().mockResolvedValue(null),
+		setValue: vi.fn().mockResolvedValue(undefined)
+	}
+}))
+
+vi.mock("../services/ai", () => ({
+	aiService: {
+		initialize: vi.fn().mockResolvedValue(undefined),
+		updateFromStorage: vi.fn(),
+		isEnabled: vi.fn().mockReturnValue(false),
+		getSettings: vi.fn().mockReturnValue({}),
+		getModelStatus: vi.fn().mockReturnValue({}),
+		getAvailableModels: vi.fn().mockReturnValue([])
+	},
+	webLlmProvider: {}
+}))
+
+vi.mock("../services/ContextMenuService", () => ({
+	contextMenuService: {
+		initialize: h.contextMenuInitialize,
+		refreshRuleSubMenuItems: vi.fn().mockResolvedValue(undefined)
+	}
+}))
+
+vi.mock("../services/RulesService", () => ({
+	rulesService: {
+		initialize: vi.fn().mockResolvedValue(undefined),
+		adopt: vi.fn(),
+		hasTitleRules: vi.fn().mockReturnValue(false),
+		findMatchingRule: vi.fn().mockResolvedValue(null),
+		findCatchAllRule: vi.fn().mockResolvedValue(null),
+		findBlacklistMatch: vi.fn().mockResolvedValue(null),
+		getCustomRules: h.rulesGetCustomRules,
+		isCatchAllRule: vi.fn().mockReturnValue(false)
+	}
+}))
+
+vi.mock("../services/FirstRunService", () => ({
+	seedProtectedGroupsOnFirstRun: h.seedProtectedGroupsOnFirstRun
+}))
+
+vi.mock("../services/CommandService", () => ({
+	handleCommand: h.handleCommand
+}))
+
+vi.mock("../utils/i18n", () => ({
+	initI18n: h.initI18n,
+	t: (key: string) => key
+}))
+
+vi.mock("../utils/AiResponseParser", () => ({
+	parseAiRuleResponse: vi.fn(),
+	parseAiSuggestionResponse: vi.fn(),
+	parseConflictResolutionResponse: vi.fn()
+}))
+
+vi.mock("../utils/PromptTemplates", () => ({
+	conflictResolutionPrompt: vi.fn(),
+	ruleGenerationPrompt: vi.fn(),
+	tabGroupSuggestionPrompt: vi.fn()
+}))
+
+vi.mock("../utils/RuleConflictDetector", () => ({
+	detectConflicts: vi.fn().mockReturnValue([])
+}))
+
+import { tabGroupService } from "../services/TabGroupService"
+
+type Listener = (...args: unknown[]) => Promise<void> | void
+
+let onActivated: Listener
+
+beforeAll(async () => {
+	vi.stubGlobal("defineBackground", (callback: () => void) => {
+		callback()
 	})
 
-	afterEach(() => {
-		vi.useRealTimers()
+	await import("../entrypoints/background")
+
+	await vi.waitFor(() => expect(h.initI18n).toHaveBeenCalled())
+	await new Promise(resolve => setTimeout(resolve, 10))
+
+	onActivated = mockBrowser.tabs.onActivated.addListener.mock.calls[0][0] as Listener
+})
+
+function resetState(overrides: Partial<typeof DEFAULT_STATE> = {}): void {
+	adoptState({
+		...DEFAULT_STATE,
+		autoGroupingEnabled: false,
+		...overrides
 	})
-
-	describe("immediate collapse (delay = 0)", () => {
-		it("should execute immediately when delay is 0", () => {
-			const mockCollapse = vi.fn()
-			const delayMs = 0
-
-			if (delayMs === 0) {
-				mockCollapse()
-			} else {
-				setTimeout(mockCollapse, delayMs)
-			}
-
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should not use setTimeout when delay is 0", () => {
-			const setTimeoutSpy = vi.spyOn(global, "setTimeout")
-			const mockCollapse = vi.fn()
-			const delayMs = 0
-
-			if (delayMs === 0) {
-				mockCollapse()
-			} else {
-				setTimeout(mockCollapse, delayMs)
-			}
-
-			expect(setTimeoutSpy).not.toHaveBeenCalled()
-			expect(mockCollapse).toHaveBeenCalled()
-		})
-	})
-
-	describe("delayed collapse", () => {
-		it("should wait for delay before collapsing", () => {
-			const mockCollapse = vi.fn()
-			const delayMs = 500
-
-			setTimeout(mockCollapse, delayMs)
-
-			expect(mockCollapse).not.toHaveBeenCalled()
-
-			vi.advanceTimersByTime(499)
-			expect(mockCollapse).not.toHaveBeenCalled()
-
-			vi.advanceTimersByTime(1)
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should work with various delay values", () => {
-			const delays = [100, 250, 500, 1000, 2500, 5000]
-
-			for (const delayMs of delays) {
-				const mockCollapse = vi.fn()
-				setTimeout(mockCollapse, delayMs)
-
-				vi.advanceTimersByTime(delayMs - 1)
-				expect(mockCollapse).not.toHaveBeenCalled()
-
-				vi.advanceTimersByTime(1)
-				expect(mockCollapse).toHaveBeenCalledTimes(1)
-			}
-		})
-	})
-
-	describe("debouncing behavior", () => {
-		it("should cancel pending collapse when tab changes quickly", () => {
-			const mockCollapse = vi.fn()
-			let timeoutId: number | null = null
-			const delayMs = 500
-
-			// First tab activation
-			timeoutId = setTimeout(mockCollapse, delayMs) as unknown as number
-
-			vi.advanceTimersByTime(200) // Partway through delay
-
-			// Second tab activation - should cancel first
-			if (timeoutId) clearTimeout(timeoutId)
-			timeoutId = setTimeout(mockCollapse, delayMs) as unknown as number
-
-			vi.advanceTimersByTime(500)
-
-			// Should only be called once (for second activation)
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should reset timer on each tab switch", () => {
-			const mockCollapse = vi.fn()
-			let timeoutId: number | null = null
-			const delayMs = 500
-
-			// Simulate multiple rapid tab switches
-			for (let i = 0; i < 5; i++) {
-				if (timeoutId) clearTimeout(timeoutId)
-				timeoutId = setTimeout(mockCollapse, delayMs) as unknown as number
-				vi.advanceTimersByTime(100) // Switch tabs every 100ms
-			}
-
-			// At this point, 500ms have passed but timer was reset each time
-			expect(mockCollapse).not.toHaveBeenCalled()
-
-			// Wait for final timer to complete
-			vi.advanceTimersByTime(500)
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should not call collapse if tab switches before delay completes", () => {
-			const mockCollapse = vi.fn()
-			let timeoutId: number | null = null
-			const delayMs = 500
-
-			// Start timer
-			timeoutId = setTimeout(mockCollapse, delayMs) as unknown as number
-
-			// Cancel before it fires
-			vi.advanceTimersByTime(250)
-			if (timeoutId) clearTimeout(timeoutId)
-			timeoutId = null
-
-			// Advance past original deadline
-			vi.advanceTimersByTime(500)
-
-			expect(mockCollapse).not.toHaveBeenCalled()
-		})
-	})
-
-	describe("edge cases", () => {
-		it("should handle null timeout id gracefully", () => {
-			const timeoutId: ReturnType<typeof setTimeout> | null = null
-
-			// Clearing null should not throw
-			expect(() => {
-				if (timeoutId) clearTimeout(timeoutId)
-			}).not.toThrow()
-		})
-
-		it("should handle very small delays", () => {
-			const mockCollapse = vi.fn()
-			const delayMs = 1
-
-			setTimeout(mockCollapse, delayMs)
-
-			expect(mockCollapse).not.toHaveBeenCalled()
-
-			vi.advanceTimersByTime(1)
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should handle maximum delay value", () => {
-			const mockCollapse = vi.fn()
-			const delayMs = 5000 // Maximum allowed delay
-
-			setTimeout(mockCollapse, delayMs)
-
-			vi.advanceTimersByTime(4999)
-			expect(mockCollapse).not.toHaveBeenCalled()
-
-			vi.advanceTimersByTime(1)
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-	})
-
-	describe("auto-collapse state simulation", () => {
-		it("should not trigger collapse when feature is disabled", () => {
-			const mockCollapse = vi.fn()
-			const autoCollapseEnabled = false
-
-			// Simulate tab activation
-			if (autoCollapseEnabled) {
-				mockCollapse()
-			}
-
-			expect(mockCollapse).not.toHaveBeenCalled()
-		})
-
-		it("should trigger collapse when feature is enabled", () => {
-			const mockCollapse = vi.fn()
-			const autoCollapseEnabled = true
-			const delayMs = 0
-
-			// Simulate tab activation
-			if (autoCollapseEnabled) {
-				if (delayMs === 0) {
-					mockCollapse()
-				} else {
-					setTimeout(mockCollapse, delayMs)
-				}
-			}
-
-			expect(mockCollapse).toHaveBeenCalledTimes(1)
-		})
-
-		it("should handle feature toggle during pending collapse", () => {
-			const mockCollapse = vi.fn()
-			let timeoutId: number | null = null
-			let autoCollapseEnabled = true
-			const delayMs = 500
-
-			// Start with feature enabled
-			if (autoCollapseEnabled) {
-				timeoutId = setTimeout(mockCollapse, delayMs) as unknown as number
-			}
-
-			vi.advanceTimersByTime(200)
-
-			// Feature gets disabled mid-delay
-			autoCollapseEnabled = false
-			if (timeoutId) {
-				clearTimeout(timeoutId)
-				timeoutId = null
-			}
-
-			vi.advanceTimersByTime(500)
-
-			// Collapse should not have been called
-			expect(mockCollapse).not.toHaveBeenCalled()
-		})
-	})
-
-	describe("exponential backoff retry behavior", () => {
-		/**
-		 * Tests for the exponential backoff retry logic used in TabGroupService.
-		 * The retry delays follow: 25 -> 50 -> 100 -> 200 -> 400ms (total ~775ms)
-		 */
-
-		it("should succeed on first attempt without delays", async () => {
-			const mockUpdate = vi.fn().mockResolvedValue(undefined)
-			const result = await simulateRetryWithBackoff(mockUpdate, 5, 25)
-
-			expect(result).toBe(true)
-			expect(mockUpdate).toHaveBeenCalledTimes(1)
-		})
-
-		it("should retry with exponential backoff on transient errors", async () => {
-			const mockUpdate = vi
-				.fn()
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockResolvedValueOnce(undefined)
-
-			const result = await simulateRetryWithBackoff(mockUpdate, 5, 25)
-
-			expect(result).toBe(true)
-			expect(mockUpdate).toHaveBeenCalledTimes(3)
-		})
-
-		it("should fail after max retries on persistent transient errors", async () => {
-			const mockUpdate = vi
-				.fn()
-				.mockRejectedValue(new Error("Tabs cannot be edited right now"))
-
-			const result = await simulateRetryWithBackoff(mockUpdate, 5, 25)
-
-			expect(result).toBe(false)
-			expect(mockUpdate).toHaveBeenCalledTimes(6) // Initial + 5 retries
-		})
-
-		it("should not retry on non-transient errors", async () => {
-			const mockUpdate = vi.fn().mockRejectedValue(new Error("Group does not exist"))
-
-			const result = await simulateRetryWithBackoff(mockUpdate, 5, 25)
-
-			expect(result).toBe(false)
-			expect(mockUpdate).toHaveBeenCalledTimes(1) // No retries
-		})
-
-		it("should use correct delay progression (exponential)", async () => {
-			const delays: number[] = []
-			const mockUpdate = vi
-				.fn()
-				.mockRejectedValue(new Error("Tabs cannot be edited right now"))
-
-			// Track delays by measuring time between calls
-			await simulateRetryWithBackoffTrackingDelays(mockUpdate, 5, 25, delays)
-
-			// Expected delays: 25, 50, 100, 200, 400
-			expect(delays).toEqual([25, 50, 100, 200, 400])
-		})
-
-		it("should recover on 5th retry (last attempt)", async () => {
-			const mockUpdate = vi
-				.fn()
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
-				.mockResolvedValueOnce(undefined) // Succeeds on 6th attempt (index 5)
-
-			const result = await simulateRetryWithBackoff(mockUpdate, 5, 25)
-
-			expect(result).toBe(true)
-			expect(mockUpdate).toHaveBeenCalledTimes(6)
-		})
+}
+
+afterEach(() => {
+	vi.useRealTimers()
+	vi.restoreAllMocks()
+})
+
+beforeEach(() => {
+	vi.clearAllMocks()
+	h.getGroupColor.mockResolvedValue(null)
+	h.rulesGetCustomRules.mockReturnValue({})
+	mockBrowser.tabs.query.mockResolvedValue([])
+	mockBrowser.tabs.get.mockResolvedValue({})
+	mockBrowser.tabGroups.query.mockResolvedValue([])
+	mockBrowser.tabGroups.update.mockResolvedValue({})
+	mockBrowser.storage.session.get.mockResolvedValue({})
+	mockBrowser.storage.session.set.mockResolvedValue(undefined)
+	resetState({
+		autoCollapseEnabled: true,
+		autoCollapseDelayMs: 0
 	})
 })
 
-/**
- * Helper function to simulate the retry with exponential backoff logic
- * from TabGroupService.updateTabGroupWithRetry
- */
-async function simulateRetryWithBackoff(
-	mockUpdate: ReturnType<typeof vi.fn>,
-	maxRetries: number,
-	_initialDelayMs: number
-): Promise<boolean> {
-	// Note: We don't track delays here since we skip actual waiting in tests.
-	// Use simulateRetryWithBackoffTrackingDelays to verify delay progression.
+describe("CR-10 — auto-collapse wiring", () => {
+	it("CR-10-T1 — delay 0 collapses immediately without a timer", async () => {
+		vi.useFakeTimers()
+		resetState({ autoCollapseEnabled: true, autoCollapseDelayMs: 0 })
+		const collapse = vi
+			.spyOn(tabGroupService, "collapseOtherGroups")
+			.mockResolvedValue(undefined)
 
-	for (let attempt = 0; attempt <= maxRetries; attempt++) {
-		try {
-			await mockUpdate()
-			return true
-		} catch (error) {
-			const errorMessage = error instanceof Error ? error.message : String(error)
-			const isTransientError = errorMessage.includes("cannot be edited right now")
+		await onActivated({ tabId: 5, windowId: 1 })
 
-			if (isTransientError && attempt < maxRetries) {
-				continue
-			}
-			return false
-		}
-	}
-	return false
-}
+		expect(collapse).toHaveBeenCalledTimes(1)
+		expect(collapse).toHaveBeenCalledWith(5)
+	})
 
-/**
- * Helper to track delay progression for exponential backoff verification
- */
-async function simulateRetryWithBackoffTrackingDelays(
-	mockUpdate: ReturnType<typeof vi.fn>,
-	maxRetries: number,
-	initialDelayMs: number,
-	delaysTracker: number[]
-): Promise<boolean> {
-	let delayMs = initialDelayMs
+	it("CR-10-T2 — delayed collapse waits and a new activation cancels the pending timer", async () => {
+		vi.useFakeTimers()
+		resetState({ autoCollapseEnabled: true, autoCollapseDelayMs: 500 })
+		const collapse = vi
+			.spyOn(tabGroupService, "collapseOtherGroups")
+			.mockResolvedValue(undefined)
 
-	for (let attempt = 0; attempt <= maxRetries; attempt++) {
-		try {
-			await mockUpdate()
-			return true
-		} catch (error) {
-			const errorMessage = error instanceof Error ? error.message : String(error)
-			const isTransientError = errorMessage.includes("cannot be edited right now")
+		await onActivated({ tabId: 1, windowId: 1 })
+		await vi.advanceTimersByTimeAsync(499)
+		expect(collapse).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(1)
+		expect(collapse).toHaveBeenCalledTimes(1)
+		expect(collapse).toHaveBeenCalledWith(1)
 
-			if (isTransientError && attempt < maxRetries) {
-				delaysTracker.push(delayMs)
-				delayMs *= 2
-				continue
-			}
-			return false
-		}
-	}
-	return false
-}
+		collapse.mockClear()
+		await onActivated({ tabId: 2, windowId: 1 })
+		await vi.advanceTimersByTimeAsync(200)
+		await onActivated({ tabId: 3, windowId: 1 })
+		await vi.advanceTimersByTimeAsync(300)
+		expect(collapse).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(200)
+		expect(collapse).toHaveBeenCalledTimes(1)
+		expect(collapse).toHaveBeenCalledWith(3)
+	})
+
+	it("CR-10-T3 — disabled auto-collapse does not collapse on activation", async () => {
+		vi.useFakeTimers()
+		resetState({ autoCollapseEnabled: false, autoCollapseDelayMs: 0 })
+		const collapse = vi
+			.spyOn(tabGroupService, "collapseOtherGroups")
+			.mockResolvedValue(undefined)
+
+		await onActivated({ tabId: 5, windowId: 1 })
+		await vi.advanceTimersByTimeAsync(1000)
+
+		expect(collapse).not.toHaveBeenCalled()
+	})
+
+	it("CR-10-T4 — retries still run through the real withTabEditRetry helper", async () => {
+		const operation = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("Tabs cannot be edited right now"))
+			.mockResolvedValue("done")
+
+		await expect(withTabEditRetry(operation, 2, 1)).resolves.toBe("done")
+		expect(operation).toHaveBeenCalledTimes(2)
+	})
+})

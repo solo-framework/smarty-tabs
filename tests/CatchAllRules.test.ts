@@ -331,4 +331,152 @@ describe("Catch-all rules", () => {
 			expect(mockBrowser.tabs.ungroup).toHaveBeenCalledWith([1])
 		})
 	})
+
+	describe("CR-12 — catch-all sweep collects the other matching tabs", () => {
+		interface FakeTab {
+			id: number
+			url: string
+			title: string
+			pinned: boolean
+			windowId: number
+			groupId: number
+		}
+
+		interface FakeGroup {
+			id: number
+			title: string
+			windowId: number
+			color: string
+		}
+
+		let tabs: FakeTab[] = []
+		let groups: FakeGroup[] = []
+		let nextGroupId = 100
+
+		const copy = <T>(value: T): T => ({ ...value })
+		const findTab = (tabId: number): FakeTab =>
+			tabs.find(candidate => candidate.id === tabId) as FakeTab
+
+		function addTab(tabId: number, url: string): void {
+			tabs.push({
+				id: tabId,
+				url,
+				title: "",
+				pinned: false,
+				windowId: 1,
+				groupId: -1
+			})
+		}
+
+		function setMode(rules: Record<string, CustomRule>) {
+			setupRules(rules)
+			settings.adopt({ groupByMode: "rules-only" })
+		}
+
+		beforeEach(() => {
+			vi.clearAllMocks()
+			tabs = []
+			groups = []
+			nextGroupId = 100
+
+			mockBrowser.tabs.get.mockImplementation(async (tabId: number) => copy(findTab(tabId)))
+			mockBrowser.tabs.query.mockImplementation(
+				async (query: Record<string, unknown> = {}) => {
+					let result = tabs
+					if (typeof query.windowId === "number") {
+						result = result.filter(tab => tab.windowId === query.windowId)
+					}
+					if (typeof query.groupId === "number") {
+						result = result.filter(tab => tab.groupId === query.groupId)
+					}
+					return result.map(copy)
+				}
+			)
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: Record<string, unknown> = {}) => {
+					let result = groups
+					if (typeof query.windowId === "number") {
+						result = result.filter(group => group.windowId === query.windowId)
+					}
+					return result.map(copy)
+				}
+			)
+			mockBrowser.tabGroups.update.mockImplementation(
+				async (groupId: number, properties: Partial<FakeGroup>) => {
+					const group = groups.find(candidate => candidate.id === groupId)
+					if (!group) throw new Error(`No group ${groupId}`)
+					Object.assign(group, properties)
+					return copy(group)
+				}
+			)
+			mockBrowser.tabs.group.mockImplementation(
+				async ({ tabIds, groupId }: { tabIds: number | number[]; groupId?: number }) => {
+					const ids = Array.isArray(tabIds) ? tabIds : [tabIds]
+					let targetId = groupId
+					if (targetId === undefined) {
+						targetId = nextGroupId++
+						groups.push({
+							id: targetId,
+							title: "",
+							windowId: findTab(ids[0]).windowId,
+							color: "grey"
+						})
+					}
+					for (const tabId of ids) {
+						findTab(tabId).groupId = targetId
+					}
+					return targetId
+				}
+			)
+		})
+
+		it("CR-12-T1 — creating the catch-all group gathers every matching ungrouped tab", async () => {
+			setMode({ "rule-catch": catchAll({ minimumTabs: 1 }) })
+			addTab(1, "https://one.example")
+			addTab(2, "https://two.example")
+
+			await tabGroupService.handleTabUpdate(1)
+
+			const other = groups.find(group => group.title === "Other")
+			expect(other).toBeDefined()
+			expect(findTab(1).groupId).toBe(other?.id)
+			expect(findTab(2).groupId).toBe(other?.id)
+		})
+
+		it("CR-12-T2 — exclusions still apply while sweeping", async () => {
+			setMode({
+				"rule-catch": catchAll({ minimumTabs: 1, domains: ["*", "!github.com"] })
+			})
+			addTab(1, "https://one.example")
+			addTab(2, "https://github.com/org/repo")
+
+			await tabGroupService.handleTabUpdate(1)
+
+			const other = groups.find(group => group.title === "Other")
+			expect(other).toBeDefined()
+			expect(findTab(1).groupId).toBe(other?.id)
+			expect(findTab(2).groupId).toBe(-1)
+		})
+
+		it("CR-12-T3 — a normal rule group does not take tabs meant for another rule", async () => {
+			setMode({
+				"rule-catch": catchAll({ minimumTabs: 1 }),
+				"rule-gh": createRule({
+					id: "rule-gh",
+					name: "GitHub",
+					domains: ["github.com"],
+					minimumTabs: 1
+				})
+			})
+			addTab(1, "https://github.com/org/repo")
+			addTab(2, "https://unmatched.example")
+
+			await tabGroupService.handleTabUpdate(1)
+
+			const github = groups.find(group => group.title === "GitHub")
+			expect(github).toBeDefined()
+			expect(findTab(1).groupId).toBe(github?.id)
+			expect(findTab(2).groupId).toBe(-1)
+		})
+	})
 })

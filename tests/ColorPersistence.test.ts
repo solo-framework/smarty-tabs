@@ -250,6 +250,81 @@ describe("Color Persistence", () => {
 			)
 		})
 
+		it("CR-04-T1 — keeps a rule color on a numbered group title", async () => {
+			adoptState({
+				...DEFAULT_STATE,
+				customRules: {
+					"rule-1": {
+						id: "rule-1",
+						name: "Work",
+						domains: ["example.com"],
+						color: "pink",
+						enabled: true,
+						priority: 1,
+						createdAt: new Date().toISOString()
+					}
+				}
+			})
+			mockBrowser.tabGroups.query.mockResolvedValue([
+				{ id: 1, title: "1. Work", color: "pink", windowId: 1 }
+			])
+			colorMappingState = { Work: "pink" }
+
+			await tabGroupService.generateNewColors()
+
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(1, expect.anything())
+		})
+
+		it("CR-04-T2 — still recolors a group without a rule", async () => {
+			mockBrowser.tabGroups.query.mockResolvedValue([
+				{ id: 1, title: "Blue Group", color: "blue", windowId: 1 }
+			])
+			colorMappingState = { "Blue Group": "blue" }
+
+			await tabGroupService.generateNewColors()
+
+			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(
+				1,
+				expect.objectContaining({ color: expect.any(String) })
+			)
+			expect(colorMappingState["Blue Group"]).toEqual(expect.any(String))
+		})
+
+		it("CR-04-T3 — keeps the rule color on a variable-title group", async () => {
+			adoptState({
+				...DEFAULT_STATE,
+				customRules: {
+					"rule-reddit": {
+						id: "rule-reddit",
+						name: "Reddit",
+						domains: ["{sub}.reddit.com"],
+						color: "pink",
+						enabled: true,
+						priority: 1,
+						createdAt: new Date().toISOString()
+					}
+				}
+			})
+			mockBrowser.tabGroups.query.mockResolvedValue([
+				{ id: 1, title: "foo", color: "pink", windowId: 1 }
+			])
+			mockBrowser.tabs.query.mockResolvedValue([
+				{
+					id: 10,
+					url: "https://foo.reddit.com/a",
+					title: "",
+					groupId: 1,
+					windowId: 1,
+					pinned: false
+				}
+			])
+			colorMappingState = { foo: "pink" }
+
+			await tabGroupService.generateNewColors()
+
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(1, expect.anything())
+		})
+
 		it("should save new colors to color mapping", async () => {
 			colorMappingState = { "Test Group": "blue" }
 

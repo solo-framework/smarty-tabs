@@ -412,6 +412,14 @@ class RulesService {
 			}
 		}
 
+		// Validate priority when supplied
+		if (ruleData.priority !== null && ruleData.priority !== undefined) {
+			const priority = ruleData.priority
+			if (typeof priority !== "number" || !Number.isInteger(priority) || priority < 1) {
+				errors.push("Priority must be a number of 1 or more")
+			}
+		}
+
 		return {
 			isValid: errors.length === 0,
 			errors
@@ -506,6 +514,10 @@ class RulesService {
 							: "blue") as TabGroupColor,
 						enabled: ruleData.enabled !== false,
 						priority: ruleData.priority || 1,
+						minimumTabs:
+							ruleData.minimumTabs === null
+								? undefined
+								: (ruleData.minimumTabs ?? undefined),
 						isBlacklist: ruleData.isBlacklist ?? false,
 						createdAt: ruleData.createdAt || new Date().toISOString()
 					}
