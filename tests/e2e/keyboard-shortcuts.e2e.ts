@@ -26,7 +26,8 @@ const OWN_COMMANDS = [
 	"toggle-collapse",
 	"move-tab-to-group-window",
 	"switch-to-previous-tab",
-	"new-tab-in-active-group"
+	"new-tab-in-active-group",
+	"create-protected-group"
 ]
 
 test.beforeAll(async () => {

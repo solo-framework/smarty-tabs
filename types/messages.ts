@@ -137,6 +137,19 @@ export interface CreateProtectedGroupResult {
 }
 
 /**
+ * Background asks an already open popup to show the create protected group
+ * dialog for the window that was focused when the shortcut was pressed.
+ */
+export interface ShowProtectedGroupDialogMessage {
+	action: "showProtectedGroupDialog"
+	windowId: number
+}
+
+export interface ShowProtectedGroupDialogResponse {
+	delivered: boolean
+}
+
+/**
  * Remove a group title from the protected list
  */
 export interface RemoveProtectedGroupMessage extends BaseMessage {

@@ -151,6 +151,10 @@
 		"message": "Smarty Tabs öffnen",
 		"description": "Keyboard command description: open the extension popup."
 	},
+	"commandCreateProtectedGroup": {
+		"message": "Geschützte Gruppe erstellen",
+		"description": "Keyboard command description: open the form that creates a protected group in the focused window."
+	},
 	"commandToggleAutoGrouping": {
 		"message": "Automatische Gruppierung ein-/ausschalten",
 		"description": "Keyboard command description: turn automatic grouping on or off."
