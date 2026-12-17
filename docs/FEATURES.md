@@ -35,6 +35,9 @@ you made yourself.
   Or open the popup or sidebar, click **Create protected group**, name it, and a
   new tab opens in that group: it is protected from the start. A name that already
   belongs to a group in the same window, in any case, is refused with a warning.
+  You can also assign a shortcut to the **Create protected group** command: the
+  popup opens with this form in the window that had focus when you pressed the
+  keys; after creating or cancelling, the popup closes.
 - **Removing**: the popup and sidebar list every protected group; removing one
   hands it straight back to auto-grouping.
 - **At install**: groups that already existed the first time the extension runs
@@ -52,8 +55,11 @@ a group carrying it. The browser reports the title on every keystroke while it
 is being edited, including a temporary empty value or "System". Those values
 never replace the last meaningful name while the group exists, however long
 the field stays empty, so the entry keeps the previous name until a usable
-title is typed and then follows it. Remove an entry explicitly with its cross
-to resume auto-grouping. Renames made while the extension is disabled are not
+title is typed and then follows it. The list stores names, not group instances:
+when a group disappears (for example, all its tabs are closed or the browser
+removes it), its entry stays and will protect any new group created with that
+name. Remove an entry explicitly with its cross to resume auto-grouping.
+Renames made while the extension is disabled are not
 seen — protect the group again from the tab's context menu. Renaming never
 rearranges the strip.
 
@@ -106,7 +112,7 @@ Only its timing moves.
 
 ## Keyboard Shortcuts
 
-The extension registers seven commands, plus the browser's built-in "open the
+The extension registers eight commands, plus the browser's built-in "open the
 popup":
 
 | Command | Does |
@@ -118,6 +124,16 @@ popup":
 | Move tab to its group's window | Sends the current tab to the window where its group lives |
 | Switch to previous tab | Activates the last active tab in the current window; press again to return |
 | New tab in the active group | Opens a new tab inside the group the active tab is in |
+| Create protected group | Opens the popup with the protected group form for the focused window |
+
+**Create protected group** captures the window that was focused when the keys
+were pressed and opens the popup with the existing form. Creating or cancelling
+closes that popup. If the popup was already open, the form opens in it and the
+settings screen stays open; if the form is already open, another press does
+nothing and keeps the typed name. The sidebar is not involved. The command
+relies on the browser's popup-opening API and requires Chrome 127+ or
+Firefox 149+; when the browser refuses, the error is logged and no second
+interface opens.
 
 **New tab in the active group** reads the active tab every time it runs, so the
 target is the group you can see, never a remembered one. The new tab opens on

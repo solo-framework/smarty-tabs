@@ -482,6 +482,62 @@ describe("TabSortService", () => {
 		})
 	})
 
+	describe("CR-08 — explicit window selection", () => {
+		it("CR-08-T1 — sortGroups(windowId) sorts that window, not the current one", async () => {
+			mockBrowser.windows.getCurrent.mockResolvedValue({ id: 1 })
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) =>
+					query.windowId === 2
+						? [
+								{ id: 10, title: "Beta", windowId: 2 },
+								{ id: 11, title: "Alpha", windowId: 2 }
+							]
+						: query.windowId === 1
+							? [{ id: 20, title: "Beta", windowId: 1 }]
+							: []
+			)
+			mockBrowser.tabs.query.mockResolvedValue([])
+
+			await tabSortService.sortGroups(2)
+
+			expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({ windowId: 2 })
+			expect(mockBrowser.tabGroups.query).not.toHaveBeenCalledWith({ windowId: 1 })
+			expect(mockBrowser.tabGroups.move).toHaveBeenCalledWith(11, { index: 0 })
+			expect(mockBrowser.tabGroups.move).not.toHaveBeenCalledWith(20, expect.anything())
+		})
+
+		it("CR-08-T2 — applySorting() without a window keeps using the current window", async () => {
+			settings.adopt({ sortGroupsAlphabetically: true })
+			mockBrowser.windows.getCurrent.mockResolvedValue({ id: 1 })
+			mockBrowser.tabGroups.query.mockResolvedValue([
+				{ id: 20, title: "Beta", windowId: 1 },
+				{ id: 21, title: "Alpha", windowId: 1 }
+			])
+			mockBrowser.tabs.query.mockResolvedValue([])
+
+			await tabSortService.applySorting()
+
+			expect(mockBrowser.windows.getCurrent).toHaveBeenCalled()
+			expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({ windowId: 1 })
+			expect(mockBrowser.tabGroups.move).toHaveBeenCalledWith(21, { index: 0 })
+		})
+
+		it("CR-08-T3 — stripAllIndexPrefixes(windowId) touches only that window", async () => {
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) =>
+					query.windowId === 2
+						? [{ id: 10, title: "1. Work", windowId: 2 }]
+						: [{ id: 20, title: "2. Home", windowId: 1 }]
+			)
+
+			await tabSortService.stripAllIndexPrefixes(2)
+
+			expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({ windowId: 2 })
+			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(10, { title: "Work" })
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(20, expect.anything())
+		})
+	})
+
 	describe("Firefox compatibility", () => {
 		it("should not sort when browser.tabGroups.move is not available", async () => {
 			const originalMove = mockBrowser.tabGroups.move

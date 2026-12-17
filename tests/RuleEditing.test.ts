@@ -144,6 +144,174 @@ describe("Rule editing - priority and minimum tabs", () => {
 		})
 	})
 
+	describe("CR-01 — import keeps the per-rule minimum tabs", () => {
+		it("CR-01-T1 — imports a rule with minimumTabs into an empty set", async () => {
+			const result = await rulesService.importRules(
+				JSON.stringify({
+					version: "1.0",
+					rules: {
+						"rule-1": {
+							name: "Docs",
+							domains: ["docs.google.com"],
+							minimumTabs: 3
+						}
+					}
+				})
+			)
+
+			expect(result.success).toBe(true)
+			expect(stored("rule-1").minimumTabs).toBe(3)
+		})
+
+		it("CR-01-T2 — export then import preserves minimumTabs", async () => {
+			await rulesService.addRule({
+				name: "Docs",
+				domains: ["docs.google.com"],
+				minimumTabs: 4
+			})
+			const exported = await rulesService.exportRules()
+			adoptState(DEFAULT_STATE)
+
+			const result = await rulesService.importRules(exported, true)
+
+			expect(result.success).toBe(true)
+			const imported = Object.values(rulesService.getCustomRules())[0]
+			expect(imported.name).toBe("Docs")
+			expect(imported.minimumTabs).toBe(4)
+		})
+
+		it("CR-01-T3 — null and missing minimumTabs import as no override", async () => {
+			const result = await rulesService.importRules(
+				JSON.stringify({
+					rules: {
+						"rule-null": {
+							name: "Docs",
+							domains: ["docs.google.com"],
+							minimumTabs: null
+						},
+						"rule-absent": {
+							name: "Mail",
+							domains: ["mail.google.com"]
+						}
+					}
+				})
+			)
+
+			expect(result.success).toBe(true)
+			expect(stored("rule-null").minimumTabs).toBeUndefined()
+			expect(stored("rule-absent").minimumTabs).toBeUndefined()
+		})
+
+		it("CR-01-T4 — replace keeps the threshold and rejects invalid values", async () => {
+			seedRule({ minimumTabs: 2 })
+
+			const result = await rulesService.importRules(
+				JSON.stringify({
+					rules: {
+						"rule-ok": {
+							name: "Docs",
+							domains: ["docs.google.com"],
+							minimumTabs: 5
+						},
+						"rule-zero": {
+							name: "Zero",
+							domains: ["zero.example"],
+							minimumTabs: 0
+						},
+						"rule-high": {
+							name: "High",
+							domains: ["high.example"],
+							minimumTabs: 99
+						},
+						"rule-string": {
+							name: "Text",
+							domains: ["text.example"],
+							minimumTabs: "many"
+						}
+					}
+				}),
+				true
+			)
+
+			expect(result.success).toBe(true)
+			expect(result.imported).toBe(1)
+			expect(result.skipped).toBe(3)
+			expect(rulesService.getCustomRules()["rule-1"]).toBeUndefined()
+			expect(stored("rule-ok").minimumTabs).toBe(5)
+			expect(Object.keys(rulesService.getCustomRules())).toEqual(["rule-ok"])
+		})
+	})
+
+	describe("CR-11 — validate priority on write", () => {
+		it.each([0, -1, 1.5, "abc"])("CR-11-T1 — addRule rejects priority %s", async priority => {
+			await expect(
+				rulesService.addRule({
+					name: "Docs",
+					domains: ["docs.google.com"],
+					priority: priority as unknown as number
+				})
+			).rejects.toThrow(/Priority must be a whole number of 1 or more/)
+			expect(rulesService.getCustomRules()).toEqual({})
+		})
+
+		it("CR-11-T2 — updateRule rejects an invalid priority without changing the rule", async () => {
+			const ruleId = seedRule({ priority: 3 })
+
+			await expect(
+				rulesService.updateRule(ruleId, {
+					name: "Docs",
+					domains: ["docs.google.com"],
+					priority: -2
+				})
+			).rejects.toThrow(/Priority must be a whole number of 1 or more/)
+
+			expect(stored(ruleId).priority).toBe(3)
+			expect(customRulesItem.setValue).not.toHaveBeenCalled()
+		})
+
+		it("CR-11-T3 — import skips a rule with an invalid priority", async () => {
+			const result = await rulesService.importRules(
+				JSON.stringify({
+					rules: {
+						"rule-bad": {
+							name: "Bad",
+							domains: ["bad.example"],
+							priority: 1.5
+						},
+						"rule-good": {
+							name: "Good",
+							domains: ["good.example"],
+							priority: 5
+						}
+					}
+				})
+			)
+
+			expect(result.success).toBe(true)
+			expect(result.imported).toBe(1)
+			expect(result.skipped).toBe(1)
+			expect(result.validationErrors?.[0]).toContain("Priority")
+			expect(Object.keys(rulesService.getCustomRules())).toEqual(["rule-good"])
+			expect(stored("rule-good").priority).toBe(5)
+		})
+
+		it("CR-11-T4 — import defaults a missing priority to 1", async () => {
+			const result = await rulesService.importRules(
+				JSON.stringify({
+					rules: {
+						"rule-1": {
+							name: "Docs",
+							domains: ["docs.google.com"]
+						}
+					}
+				})
+			)
+
+			expect(result.success).toBe(true)
+			expect(stored("rule-1").priority).toBe(1)
+		})
+	})
+
 	describe("effective minimum tabs", () => {
 		it("should fall back to the global setting once the override is cleared", async () => {
 			const { tabGroupService } = await import("../services/TabGroupService")

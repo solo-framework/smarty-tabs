@@ -44,8 +44,10 @@ export default defineBackground(() => {
 	// every write is followed by its reactions.
 	settings.registerReactions(runSettingReactions)
 
-	// State initialization flag to ensure it only happens once per service worker instance
-	let stateInitialized = false
+	// One shared load promise: parallel handlers waking the worker must not read
+	// and seed the same storage twice. A failed load resets it so the next call
+	// can try again.
+	let stateLoad: Promise<void> | null = null
 
 	// A tab close can make the browser activate a neighbour; that activation is
 	// the browser's choice, not the user looking at the tab. Remembered here so
@@ -53,65 +55,111 @@ export default defineBackground(() => {
 	let lastTabCloseAt = 0
 	const CLOSE_ACTIVATION_WINDOW_MS = 500
 	const STRIP_SNAPSHOT_SEED_DELAY_MS = 500
+	const SESSION_STARTED_KEY = "browserSessionStarted"
+
+	interface SessionArea {
+		get(key: string): Promise<Record<string, unknown>>
+		set(items: Record<string, unknown>): Promise<void>
+	}
+
+	function getSessionArea(): SessionArea | null {
+		try {
+			const storage = browser.storage as unknown as { session?: SessionArea }
+			return storage.session ?? null
+		} catch {
+			return null
+		}
+	}
+
+	async function sessionAlreadyStarted(): Promise<boolean> {
+		const area = getSessionArea()
+		if (!area) return false
+		try {
+			const stored = await area.get(SESSION_STARTED_KEY)
+			return stored[SESSION_STARTED_KEY] === true
+		} catch (error) {
+			console.error("Could not read the browser session marker:", error)
+			return false
+		}
+	}
+
+	async function markSessionStarted(): Promise<void> {
+		const area = getSessionArea()
+		if (!area) return
+		try {
+			await area.set({ [SESSION_STARTED_KEY]: true })
+		} catch (error) {
+			console.error("Could not write the browser session marker:", error)
+		}
+	}
 
 	/**
 	 * Ensures state is loaded from storage (SSOT) before any operations
 	 */
-	async function ensureStateLoaded(): Promise<void> {
-		if (!stateInitialized) {
-			try {
-				console.log("Service worker starting - loading state from storage...")
-				await settings.initialize()
-				await rulesService.initialize()
+	async function initializeState(): Promise<void> {
+		try {
+			console.log("Service worker starting - loading state from storage...")
+			await settings.initialize()
+			await rulesService.initialize()
 
-				// Must run before anything writes to storage: an empty storage.local is
-				// what identifies a first run.
-				await seedProtectedGroupsOnFirstRun(titles =>
-					settings
-						.update({ protectedGroupTitles: titles }, { force: true })
-						.then(() => undefined)
-				)
+			// Must run before anything writes to storage: an empty storage.local is
+			// what identifies a first run.
+			await seedProtectedGroupsOnFirstRun(titles =>
+				settings
+					.update({ protectedGroupTitles: titles }, { force: true })
+					.then(() => undefined)
+			)
 
-				await aiService.initialize()
-				await initI18n(tabGroupState.userLocale)
+			await aiService.initialize()
+			await initI18n(tabGroupState.userLocale)
 
-				// A rename that happened while the worker was asleep is already in
-				// the browser; the session ledger still has the old title. Compare
-				// them before anything rearranges the strip (UI-06).
-				await groupRenameService.seed()
+			// A rename that happened while the worker was asleep is already in
+			// the browser; the session ledger still has the old title. Compare
+			// them before anything rearranges the strip (UI-06).
+			await groupRenameService.seed()
 
-				stateInitialized = true
-				console.log("State loaded successfully from storage")
-				console.log("Auto-grouping enabled:", tabGroupState.autoGroupingEnabled)
-				console.log(
-					"Custom rules count:",
-					Object.keys(rulesService.getCustomRules()).length
-				)
+			console.log("State loaded successfully from storage")
+			console.log("Auto-grouping enabled:", tabGroupState.autoGroupingEnabled)
+			console.log("Custom rules count:", Object.keys(rulesService.getCustomRules()).length)
 
-				// Restore saved colors for existing groups
-				await tabGroupService.restoreSavedColors()
+			// Load the "group → rightmost tab" snapshot before any tab event
+			// handler runs. Recording it here would be too late for a close that
+			// woke the service worker: that tab is already gone.
+			await tabCloseFocusService.initialize()
 
-				// Load the "group → rightmost tab" snapshot before any tab event
-				// handler runs. Recording it here would be too late for a close that
-				// woke the service worker: that tab is already gone.
-				await tabCloseFocusService.initialize()
-
-				// Seed the per-window "current → previous" pair so the first switch
-				// after a browser restart already has somewhere to go.
-				await previousTabService.initialize()
-			} catch (error) {
-				console.error("Error loading state from storage:", error)
-				throw error
-			}
+			// Seed the per-window "current → previous" pair so the first switch
+			// after a browser restart already has somewhere to go.
+			await previousTabService.initialize()
+		} catch (error) {
+			console.error("Error loading state from storage:", error)
+			throw error
 		}
 	}
 
-	// Always load state when service worker starts - SSOT from browser storage
-	ensureStateLoaded()
-		.then(async () => {
+	function ensureStateLoaded(): Promise<void> {
+		if (!stateLoad) {
+			stateLoad = initializeState().catch(error => {
+				stateLoad = null
+				throw error
+			})
+		}
+		return stateLoad
+	}
+
+	/**
+	 * Startup work follows a browser session, not every service-worker wake:
+	 * storage.session survives worker restarts and clears when the browser
+	 * restarts. Menus, colors and the initial grouping therefore run once per
+	 * session, while state loading still runs on every wake.
+	 */
+	async function runSessionStartup(): Promise<void> {
+		try {
+			await ensureStateLoaded()
+			if (await sessionAlreadyStarted()) return
+
 			try {
-				// Initialize context menus
 				await contextMenuService.initialize()
+				await tabGroupService.restoreSavedColors()
 
 				if (tabGroupState.autoGroupingEnabled) {
 					console.log("Auto-grouping is enabled, grouping existing tabs...")
@@ -123,21 +171,40 @@ export default defineBackground(() => {
 				console.error("Error during initial auto-grouping:", error)
 			}
 
+			await markSessionStarted()
+
 			// Seed the strip snapshot for a fresh browser session. The delay keeps
 			// it from overwriting the snapshot a close is still reading when the
 			// service worker was woken by that close.
 			setTimeout(() => tabCloseFocusService.scheduleRecord(), STRIP_SNAPSHOT_SEED_DELAY_MS)
-		})
-		.catch(error => {
+		} catch (error) {
 			console.error("Critical error: Failed to load state on service worker start:", error)
-		})
+		}
+	}
+
+	let sessionStartup: Promise<void> | null = null
+	function startSession(): Promise<void> {
+		if (!sessionStartup) {
+			sessionStartup = runSessionStartup()
+		}
+		return sessionStartup
+	}
+
+	// Always load state when service worker starts - SSOT from browser storage
+	void startSession()
 
 	// A browser start does not necessarily wake the service worker on its own.
 	// Listening here makes it start and seed the active tab before the user makes
 	// the first switch, so "previous tab" works from that first switch.
 	browser.runtime.onStartup?.addListener(() => {
-		void ensureStateLoaded()
+		void startSession()
 	})
+
+	if (browser.runtime.onInstalled) {
+		browser.runtime.onInstalled.addListener(() => {
+			void startSession()
+		})
+	}
 
 	// Keyboard commands. Inert until the user assigns keys in the browser's
 	// shortcuts page — the manifest suggests none.

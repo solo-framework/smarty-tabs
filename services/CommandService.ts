@@ -8,6 +8,7 @@
  */
 
 import { previousTabService } from "./PreviousTabService"
+import { openProtectedGroupDialogFromShortcut } from "./ProtectedGroupShortcutService"
 import { settings, tabGroupState } from "./Settings"
 import { tabGroupService } from "./TabGroupService"
 
@@ -19,7 +20,8 @@ export const COMMANDS = {
 	TOGGLE_COLLAPSE: "toggle-collapse",
 	MOVE_TO_GROUP_WINDOW: "move-tab-to-group-window",
 	SWITCH_TO_PREVIOUS_TAB: "switch-to-previous-tab",
-	NEW_TAB_IN_ACTIVE_GROUP: "new-tab-in-active-group"
+	NEW_TAB_IN_ACTIVE_GROUP: "new-tab-in-active-group",
+	CREATE_PROTECTED_GROUP: "create-protected-group"
 } as const
 
 export type CommandId = (typeof COMMANDS)[keyof typeof COMMANDS]
@@ -70,6 +72,10 @@ export async function handleCommand(command: string): Promise<boolean> {
 			// Placing the tab is the service's job. A refused grouping still leaves
 			// the tab open, so the press counted even when it returns false.
 			await tabGroupService.openNewTabInActiveGroup()
+			return true
+
+		case COMMANDS.CREATE_PROTECTED_GROUP:
+			await openProtectedGroupDialogFromShortcut()
 			return true
 
 		default:

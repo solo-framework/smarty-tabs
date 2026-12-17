@@ -13,6 +13,11 @@ for those.
 
 ### Added
 
+- The "Create protected group" keyboard command opens the popup with the
+  protected group form for the window that was focused when the shortcut was
+  pressed. After creating or cancelling, the popup closes. It is unassigned by
+  default, like the other commands. The extension now requires Firefox 149+ and
+  Chrome 127+, where the browser lets a command open the extension popup.
 - The "New tab in the active group" keyboard command opens a new tab inside the
   group the active tab is in, and a plain new tab when the active tab has no
   group. It is unassigned by default, like the other commands.

@@ -130,10 +130,21 @@
 				name already exists in this window, a warning appears and nothing is created. The name "System"
 				is reserved for the browser's system pages.
 			</p>
+			<p>From the keyboard:</p>
+			<p>
+				assign a shortcut to the "Create protected group" command in the browser's shortcut settings.
+				Pressing it opens the popup with this form for the window that had focus; the popup closes
+				after creating or cancelling.
+			</p>
 			<p>What is important to know:</p>
 			<ul class="help-notes">
 				<li>
 					Protection is tied to the title. An unnamed group has no title, so it cannot be protected.
+				</li>
+				<li>
+					The list stores names, not groups. The entry therefore stays after its group is gone — for
+					example, when you close all its tabs. It will protect any new group with the same name
+					again; remove the entry with the cross when you no longer need the protection.
 				</li>
 				<li>
 					Renaming a group keeps the protection: the entry in the list follows the new name. If a
@@ -334,6 +345,10 @@
 				opens. A collapsed group expands, and the "Open new tabs next to the current one" setting
 				decides whether the new tab goes next to the current one or at the end of the group.
 				Recommended shortcut: <code>Alt+N</code>
+			</p>
+			<p>
+				<strong>Create protected group</strong> - opens the dialog for creating a protected group.
+				Recommended shortcut: <code>Ctrl+Alt+N</code>
 			</p>
 		</section>
 	</main>

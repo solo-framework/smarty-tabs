@@ -35,6 +35,10 @@ const { switchToPreviousTab } = vi.hoisted(() => ({
 	switchToPreviousTab: vi.fn()
 }))
 
+const { openProtectedGroupDialogFromShortcut } = vi.hoisted(() => ({
+	openProtectedGroupDialogFromShortcut: vi.fn()
+}))
+
 vi.mock("../services/TabGroupService", () => ({
 	tabGroupService: {
 		groupAllTabs,
@@ -49,6 +53,10 @@ vi.mock("../services/PreviousTabService", () => ({
 	previousTabService: {
 		switchToPreviousTab
 	}
+}))
+
+vi.mock("../services/ProtectedGroupShortcutService", () => ({
+	openProtectedGroupDialogFromShortcut
 }))
 
 import { COMMANDS, handleCommand } from "../services/CommandService"
@@ -106,6 +114,11 @@ describe("CommandService", () => {
 		openNewTabInActiveGroup.mockResolvedValue(false)
 
 		expect(await handleCommand(COMMANDS.NEW_TAB_IN_ACTIVE_GROUP)).toBe(true)
+	})
+
+	it("ST-15-T2 — should open the protected group form dialog", async () => {
+		expect(await handleCommand(COMMANDS.CREATE_PROTECTED_GROUP)).toBe(true)
+		expect(openProtectedGroupDialogFromShortcut).toHaveBeenCalledTimes(1)
 	})
 
 	describe("toggle auto-grouping", () => {

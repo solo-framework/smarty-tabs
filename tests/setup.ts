@@ -41,9 +41,16 @@ const mockBrowser = {
 	commands: {
 		onCommand: createEventMock()
 	},
+	action: {
+		openPopup: vi.fn().mockResolvedValue(undefined)
+	},
+	browserAction: {
+		openPopup: vi.fn().mockResolvedValue(undefined)
+	},
 	windows: {
 		WINDOW_ID_CURRENT: -2,
-		getCurrent: vi.fn().mockResolvedValue({ id: 1 })
+		getCurrent: vi.fn().mockResolvedValue({ id: 1 }),
+		getLastFocused: vi.fn().mockResolvedValue({ id: 1 })
 	},
 	runtime: {
 		id: "test-extension-id",
@@ -61,7 +68,8 @@ const mockBrowser = {
 		},
 		session: {
 			get: vi.fn().mockResolvedValue({}),
-			set: vi.fn().mockResolvedValue(undefined)
+			set: vi.fn().mockResolvedValue(undefined),
+			remove: vi.fn().mockResolvedValue(undefined)
 		}
 	}
 }

@@ -9,6 +9,7 @@
  */
 
 import { stripIndexPrefix } from "../utils/TitlePrefix"
+import { windowQueue } from "../utils/WindowQueue"
 import { withTabEditRetry } from "../utils/withTabEditRetry"
 import { tabGroupState } from "./Settings"
 
@@ -36,7 +37,24 @@ class TabSortService {
 	 *
 	 * Chrome-only: browser.tabGroups.move() is not available in Firefox.
 	 */
-	async sortGroups(): Promise<void> {
+	async sortGroups(windowId?: number): Promise<void> {
+		const tabGroups = browser.tabGroups as unknown as TabGroupsWithMove | undefined
+
+		if (!tabGroups?.move) {
+			console.log("[TabSortService] tabGroups.move unavailable (Firefox?), skipping sort")
+			return
+		}
+
+		const resolvedWindowId = await this.resolveWindowId(windowId)
+		if (resolvedWindowId === null) return
+
+		await windowQueue.run(resolvedWindowId, () => this.sortGroupsInQueue(resolvedWindowId))
+	}
+
+	/**
+	 * The sorting body for callers that already hold the window's queue.
+	 */
+	async sortGroupsInQueue(windowId: number): Promise<void> {
 		const tabGroups = browser.tabGroups as unknown as TabGroupsWithMove | undefined
 
 		if (!tabGroups?.move) {
@@ -45,12 +63,7 @@ class TabSortService {
 		}
 
 		try {
-			const currentWindow = await browser.windows.getCurrent()
-			if (!currentWindow.id) {
-				return
-			}
-
-			const queriedGroups = await tabGroups.query({ windowId: currentWindow.id })
+			const queriedGroups = await tabGroups.query({ windowId })
 
 			if (queriedGroups.length === 0) {
 				return
@@ -61,7 +74,7 @@ class TabSortService {
 			// layout, derive visual order from the first tab of each group in
 			// tab-index order. Falls back to queried order if no tabs resolve
 			// groups (e.g., in tests).
-			const allTabs = await browser.tabs.query({ windowId: currentWindow.id })
+			const allTabs = await browser.tabs.query({ windowId })
 			const tabsByIndex = [...allTabs].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
 			const groupById = new Map(queriedGroups.map(g => [g.id, g]))
 			const visualGroupIds: number[] = []
@@ -195,17 +208,24 @@ class TabSortService {
 	}
 
 	/**
-	 * Removes all index prefixes from group titles in the current window.
+	 * Removes all index prefixes from group titles in the current window, or in
+	 * the given window, in order to keep the indexing feature's undo local.
 	 * Called when the indexing feature is disabled.
 	 */
-	async stripAllIndexPrefixes(): Promise<void> {
+	async stripAllIndexPrefixes(windowId?: number): Promise<void> {
+		const resolvedWindowId = await this.resolveWindowId(windowId)
+		if (resolvedWindowId === null) return
+
+		await windowQueue.run(resolvedWindowId, () =>
+			this.stripAllIndexPrefixesInQueue(resolvedWindowId)
+		)
+	}
+
+	async stripAllIndexPrefixesInQueue(windowId: number): Promise<void> {
 		try {
 			if (!browser.tabGroups) return
 
-			const currentWindow = await browser.windows.getCurrent()
-			if (!currentWindow.id) return
-
-			const groups = await browser.tabGroups.query({ windowId: currentWindow.id })
+			const groups = await browser.tabGroups.query({ windowId })
 
 			for (const group of groups) {
 				const strippedTitle = stripIndexPrefix(group.title || "")
@@ -224,10 +244,25 @@ class TabSortService {
 	 * Applies sorting if the setting is enabled.
 	 * Called after grouping operations complete.
 	 */
-	async applySorting(): Promise<void> {
+	async applySorting(windowId?: number): Promise<void> {
 		if (tabGroupState.sortGroupsAlphabetically) {
-			await this.sortGroups()
+			await this.sortGroups(windowId)
 		}
+	}
+
+	/**
+	 * Applies sorting inside a queue already held for the window.
+	 */
+	async applySortingInQueue(windowId: number): Promise<void> {
+		if (tabGroupState.sortGroupsAlphabetically) {
+			await this.sortGroupsInQueue(windowId)
+		}
+	}
+
+	private async resolveWindowId(windowId?: number): Promise<number | null> {
+		if (windowId !== undefined) return windowId
+		const currentWindow = await browser.windows.getCurrent()
+		return currentWindow.id ?? null
 	}
 }
 

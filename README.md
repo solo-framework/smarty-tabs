@@ -20,8 +20,8 @@ Step-by-step instructions: [docs/INSTALL-FROM-FILE.md](docs/INSTALL-FROM-FILE.md
 
 | Browser | Version | Status                                              |
 | ------- | ------- | --------------------------------------------------- |
-| Firefox | 142+    | Supported (Manifest V3, Tab Groups API)             |
-| Chrome  | Latest  | Supported (Manifest V3, Tab Groups API)             |
+| Firefox | 149+    | Supported (Manifest V3, Tab Groups API)             |
+| Chrome  | 127+    | Supported (Manifest V3, Tab Groups API)             |
 
 ## Features
 
@@ -45,7 +45,7 @@ Step-by-step instructions: [docs/INSTALL-FROM-FILE.md](docs/INSTALL-FROM-FILE.md
   or Firefox sidebar render the same settings screen.
 - **Four interface languages** — English, Deutsch, Español, Русский, plus a
   built-in help page.
-- **Keyboard shortcuts** — seven commands that you can bind in the browser's
+- **Keyboard shortcuts** — eight commands that you can bind in the browser's
   shortcut settings; no keys are assigned by default.
 
 The complete list of settings and their behaviour is in the built-in help page:
@@ -103,9 +103,12 @@ The extension never touches a group whose title is on the protected list.
 The list is explicit: the extension does not guess which groups were made by
 hand.
 
-- Create a protected group from settings (**Create protected group**): the
-  extension creates the group and opens a new tab in it. Names are compared
-  without regard to case.
+- Create a protected group from settings (**Create protected group**), or
+  assign a shortcut to the **Create protected group** command: the extension
+  creates the group and opens a new tab in it. Names are compared without
+  regard to case. From the shortcut the form opens in the popup for the window
+  that had focus when you pressed the keys; the popup closes after creating or
+  cancelling.
 - Protect an existing group from the tab's context menu: **Protect group from
   auto-grouping**.
 - Groups that already existed the first time the extension ran are protected
@@ -115,6 +118,9 @@ hand.
 - Protected groups are skipped by automatic grouping, **Group tabs**, and
   **Ungroup all**. Remove an entry from the protected list to hand the group
   back to automatic grouping.
+- The list stores names, not groups: an entry stays after its group is gone
+  (for example, when all its tabs are closed) and protects any new group with
+  the same name again. Remove it with its cross to end that protection.
 
 ### Blacklist
 
@@ -184,7 +190,7 @@ the same URL pattern syntax as normal rules and support exclusions.
 
 ### Keyboard Shortcuts
 
-The extension registers seven commands, plus the browser's built-in popup
+The extension registers eight commands, plus the browser's built-in popup
 command:
 
 | Command                             | What it does                                                                |
@@ -196,6 +202,13 @@ command:
 | Move tab to its group's window      | Sends the current tab to the window where its group lives                   |
 | Switch to previous tab              | Activates the last active tab in the current window; press again to return  |
 | New tab in the active group         | Opens a new tab inside the group of the active tab                          |
+| Create protected group              | Opens the popup with the protected group form for the focused window        |
+
+**Create protected group** uses the browser's popup-opening API: it requires
+Chrome 127+ or Firefox 149+. If the browser refuses to open the popup, the
+command writes an error to the console and opens no second interface. If the
+popup is already open, the form appears in it and the settings screen stays
+open afterwards.
 
 No keys are assigned by default. Installing the extension never takes a shortcut
 you already use, and nothing fires until you assign keys yourself. Assign

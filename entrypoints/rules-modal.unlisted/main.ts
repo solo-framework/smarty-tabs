@@ -164,7 +164,7 @@ function buildRuleData(): RuleData | null {
 
 	const priority = Number.parseInt(rulePriorityInput.value, 10)
 	if (Number.isNaN(priority) || priority < 1) {
-		alert(t("ruleModalInvalidPriority", "Priority must be a whole number of 1 or more"))
+		alert(t("ruleModalInvalidPriority", "Priority must be a number of 1 or more"))
 		return null
 	}
 

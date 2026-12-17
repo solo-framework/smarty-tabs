@@ -10,6 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_STATE } from "../types/storage"
+import { windowQueue } from "../utils/WindowQueue"
 import { adoptState } from "./helpers/state"
 import { mockBrowser } from "./setup"
 
@@ -202,5 +203,121 @@ describe("ATG-05 concurrent grouping", () => {
 
 		expect(groupsTitled("Habr")).toHaveLength(1)
 		expect(tabs.map(tab => tab.groupId)).toEqual([groups[0].id, groups[0].id])
+	})
+})
+
+describe("CR-09 — the window queue covers strip-wide operations", () => {
+	it("CR-09-T1 — a tab event during ungroupAllTabs waits for it to finish", async () => {
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, autoGroupingEnabled: true })
+		seed([1], "https://work.example", 1)
+		seed([2], "https://other.example", 1)
+		tabs[0].groupId = 100
+		groups.push({ id: 100, title: "Work", windowId: 1, color: "blue" })
+		nextGroupId = 101
+
+		let release!: () => void
+		const baseUngroup = mockBrowser.tabs.ungroup.getMockImplementation()
+		mockBrowser.tabs.ungroup.mockImplementationOnce(async (ids: number | number[]) => {
+			await new Promise<void>(resolve => {
+				release = resolve
+			})
+			if (baseUngroup) return baseUngroup(ids)
+			findTab(Array.isArray(ids) ? ids[0] : ids).groupId = -1
+		})
+
+		const ungrouping = tabGroupService.ungroupAllTabs()
+		await vi.waitFor(() => expect(mockBrowser.tabs.ungroup).toHaveBeenCalledTimes(1))
+
+		const filing = tabGroupService.handleTabUpdate(2)
+		await new Promise(resolve => setTimeout(resolve, 5))
+		expect(mockBrowser.tabs.group).not.toHaveBeenCalled()
+
+		release()
+		await ungrouping
+		await filing
+
+		expect(mockBrowser.tabs.group).toHaveBeenCalled()
+		expect(tabs.find(tab => tab.id === 2)?.groupId).not.toBe(-1)
+	})
+
+	it("CR-09-T2 — groupAllTabs and a tab event in one window do not interleave", async () => {
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, autoGroupingEnabled: true })
+		seed([1], "https://one.example", 1)
+		seed([2], "https://two.example", 1)
+
+		const bulk = tabGroupService.groupAllTabs()
+		await vi.waitFor(() => expect(mockBrowser.tabs.group).toHaveBeenCalled(), {
+			interval: 1
+		})
+
+		// The tab arrives after the bulk pass has taken its snapshot, while the
+		// pass is still running its per-tab delay.
+		seed([3], "https://three.example", 1)
+		const event = tabGroupService.handleTabUpdate(3)
+		await new Promise(resolve => setTimeout(resolve, 5))
+		expect(findTab(3).groupId).toBe(-1)
+
+		await Promise.all([bulk, event])
+
+		const creationIds = mockBrowser.tabs.group.mock.calls
+			.filter(call => (call[0] as { groupId?: number }).groupId === undefined)
+			.map(call => {
+				const ids = (call[0] as { tabIds: number | number[] }).tabIds
+				return Array.isArray(ids) ? ids[0] : ids
+			})
+		expect(creationIds).toEqual([1, 2, 3])
+	})
+
+	it("CR-09-T2 — an event in another window does not wait for the bulk pass", async () => {
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, autoGroupingEnabled: true })
+		seed([1], "https://one.example", 1)
+		seed([10], "https://habr.com/", 2)
+
+		let release!: () => void
+		const gate = new Promise<void>(resolve => {
+			release = resolve
+		})
+		const baseGroup = mockBrowser.tabs.group.getMockImplementation()
+		mockBrowser.tabs.group.mockImplementationOnce(async args => {
+			await gate
+			if (!baseGroup) throw new Error("missing fake tabs.group")
+			return baseGroup(args)
+		})
+
+		const bulk = tabGroupService.groupAllTabs()
+		await vi.waitFor(() => expect(mockBrowser.tabs.group).toHaveBeenCalledTimes(1))
+
+		const event = tabGroupService.handleTabUpdate(10)
+		await vi.waitFor(() => expect(findTab(10).groupId).not.toBe(-1))
+
+		release()
+		await Promise.all([bulk, event])
+	})
+
+	it("CR-09-T3 — a failed queued job does not block the next one", async () => {
+		await expect(
+			windowQueue.run(987654, async () => {
+				throw new Error("boom")
+			})
+		).rejects.toThrow("boom")
+
+		await expect(windowQueue.run(987654, async () => "next")).resolves.toBe("next")
+	})
+
+	it("CR-09-T4 — bulk grouping with internal moves and sorting does not deadlock", async () => {
+		adoptState({
+			...DEFAULT_STATE,
+			minimumTabsForGroup: 2,
+			autoGroupingEnabled: true,
+			sortGroupsAlphabetically: true
+		})
+		seed([1, 2], "https://habr.com/", 1)
+
+		await expect(tabGroupService.groupAllTabs()).resolves.toBe(true)
+		expect(groupsTitled("Habr")).toHaveLength(1)
+		expect(tabs.map(tab => tab.groupId)).toEqual([
+			groupsTitled("Habr")[0].id,
+			groupsTitled("Habr")[0].id
+		])
 	})
 })

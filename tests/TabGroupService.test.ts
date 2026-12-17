@@ -294,6 +294,67 @@ describe("TabGroupService", () => {
 		})
 	})
 
+	describe("CR-03 — rule threshold with a numbered group title", () => {
+		function seedRule(overrides: Record<string, unknown> = {}) {
+			adoptState({
+				...DEFAULT_STATE,
+				minimumTabsForGroup: 2,
+				customRules: {
+					"rule-work": {
+						id: "rule-work",
+						name: "Work",
+						domains: ["work.com"],
+						color: "blue",
+						enabled: true,
+						priority: 1,
+						createdAt: "2026-01-01T00:00:00.000Z",
+						...overrides
+					}
+				}
+			})
+		}
+
+		it("CR-03-T1 — keeps a one-tab numbered rule group when the rule minimum is 1", async () => {
+			seedRule({ minimumTabs: 1 })
+			mockBrowser.tabGroups.query.mockResolvedValue([{ id: 1, title: "1. Work" }])
+			mockBrowser.tabs.query.mockResolvedValue([
+				{ id: 101, groupId: 1, pinned: false, url: "https://work.com" }
+			])
+
+			const result = await tabGroupService.checkGroupThreshold(1)
+
+			expect(result).toBe(false)
+			expect(mockBrowser.tabs.ungroup).not.toHaveBeenCalled()
+		})
+
+		it("CR-03-T2 — disbands a two-tab numbered rule group below the rule minimum of 5", async () => {
+			seedRule({ minimumTabs: 5 })
+			mockBrowser.tabGroups.query.mockResolvedValue([{ id: 1, title: "1. Work" }])
+			mockBrowser.tabs.query.mockResolvedValue([
+				{ id: 101, groupId: 1, pinned: false, url: "https://work.com" },
+				{ id: 102, groupId: 1, pinned: false, url: "https://work.com" }
+			])
+
+			const result = await tabGroupService.checkGroupThreshold(1)
+
+			expect(result).toBe(true)
+			expect(mockBrowser.tabs.ungroup).toHaveBeenCalledWith([101, 102])
+		})
+
+		it("CR-03-T3 — a numbered group without a rule still uses the global threshold", async () => {
+			adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 2 })
+			mockBrowser.tabGroups.query.mockResolvedValue([{ id: 1, title: "1. Work" }])
+			mockBrowser.tabs.query.mockResolvedValue([
+				{ id: 101, groupId: 1, pinned: false, url: "https://work.com" }
+			])
+
+			const result = await tabGroupService.checkGroupThreshold(1)
+
+			expect(result).toBe(true)
+			expect(mockBrowser.tabs.ungroup).toHaveBeenCalledWith([101])
+		})
+	})
+
 	describe("checkAllGroupsThreshold", () => {
 		it("should check threshold for all groups", async () => {
 			settings.adopt({ minimumTabsForGroup: 3 })
@@ -913,6 +974,60 @@ describe("TabGroupService", () => {
 		})
 	})
 
+	describe("CR-08 — sorting follows the event window", () => {
+		it("CR-08-T1 — sorts the tab's window even when another window is current", async () => {
+			adoptState({
+				...DEFAULT_STATE,
+				minimumTabsForGroup: 1,
+				autoGroupingEnabled: true,
+				sortGroupsAlphabetically: true
+			})
+			mockBrowser.windows.getCurrent.mockResolvedValue({ id: 1 })
+			const tab = {
+				id: 1,
+				url: "https://example.com",
+				title: "",
+				pinned: false,
+				windowId: 2,
+				groupId: -1
+			}
+			mockBrowser.tabs.get.mockResolvedValue(tab)
+			mockBrowser.tabs.group.mockResolvedValue(99)
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) => {
+					if (query.windowId === 2) {
+						return [
+							{ id: 100, title: "Zulu", windowId: 2 },
+							{ id: 101, title: "Alpha", windowId: 2 }
+						]
+					}
+					if (query.windowId === 1) {
+						return [
+							{ id: 200, title: "Zulu", windowId: 1 },
+							{ id: 201, title: "Alpha", windowId: 1 }
+						]
+					}
+					return []
+				}
+			)
+			mockBrowser.tabs.query.mockImplementation(async (query: { windowId?: number } = {}) =>
+				query.windowId === 2
+					? [tab]
+					: query.windowId === 1
+						? [{ id: 2, url: "https://one.example", windowId: 1 }]
+						: []
+			)
+
+			const result = await tabGroupService.handleTabUpdate(1)
+
+			expect(result).toBe(true)
+			expect(mockBrowser.tabGroups.query).not.toHaveBeenCalledWith({ windowId: 1 })
+			expect(mockBrowser.tabs.query).not.toHaveBeenCalledWith({ windowId: 1 })
+			expect(mockBrowser.tabGroups.move).toHaveBeenCalledWith(101, { index: 0 })
+			expect(mockBrowser.tabGroups.move).not.toHaveBeenCalledWith(201, expect.anything())
+		})
+	})
+
 	describe("collapseOtherGroups", () => {
 		beforeEach(() => {
 			vi.clearAllMocks()
@@ -991,6 +1106,74 @@ describe("TabGroupService", () => {
 
 			// Should collapse all groups since tab has no group
 			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(100, { collapsed: true })
+		})
+
+		it("CR-05-T1 — ungrouped active tab collapses only groups of its own window", async () => {
+			const activeTab = { id: 1, groupId: -1, windowId: 1, active: true }
+			mockBrowser.tabs.get.mockResolvedValue(activeTab)
+			mockBrowser.tabs.query.mockResolvedValue([activeTab])
+			const groups = [
+				{ id: 100, windowId: 1, collapsed: false },
+				{ id: 200, windowId: 2, collapsed: false }
+			]
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) =>
+					groups.filter(
+						group => query.windowId === undefined || group.windowId === query.windowId
+					)
+			)
+
+			await tabGroupService.collapseOtherGroups(1)
+
+			expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({ windowId: 1 })
+			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(100, { collapsed: true })
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(200, {
+				collapsed: true
+			})
+		})
+
+		it("CR-05-T2 — leaves groups of another window untouched", async () => {
+			const activeTab = { id: 1, groupId: -1, windowId: 1, active: true }
+			mockBrowser.tabs.get.mockResolvedValue(activeTab)
+			mockBrowser.tabs.query.mockResolvedValue([activeTab])
+			const groups = [{ id: 200, windowId: 2, collapsed: false }]
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) =>
+					groups.filter(
+						group => query.windowId === undefined || group.windowId === query.windowId
+					)
+			)
+
+			await tabGroupService.collapseOtherGroups(1)
+
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(200, {
+				collapsed: true
+			})
+		})
+
+		it("CR-05-T3 — still keeps the active group expanded", async () => {
+			const activeTab = { id: 1, groupId: 100, windowId: 1, active: true }
+			mockBrowser.tabs.get.mockResolvedValue(activeTab)
+			mockBrowser.tabs.query.mockResolvedValue([activeTab])
+			const groups = [
+				{ id: 100, windowId: 1, collapsed: true },
+				{ id: 101, windowId: 1, collapsed: false },
+				{ id: 200, windowId: 2, collapsed: false }
+			]
+			mockBrowser.tabGroups.query.mockImplementation(
+				async (query: { windowId?: number } = {}) =>
+					groups.filter(
+						group => query.windowId === undefined || group.windowId === query.windowId
+					)
+			)
+
+			await tabGroupService.collapseOtherGroups(1)
+
+			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(100, { collapsed: false })
+			expect(mockBrowser.tabGroups.update).toHaveBeenCalledWith(101, { collapsed: true })
+			expect(mockBrowser.tabGroups.update).not.toHaveBeenCalledWith(200, {
+				collapsed: true
+			})
 		})
 	})
 
