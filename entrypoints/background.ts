@@ -14,6 +14,7 @@ import {
 	groupRenameService,
 	handleSettingsMessage,
 	previousTabService,
+	protectedGroupService,
 	rulesService,
 	settings,
 	tabCloseFocusService,
@@ -22,7 +23,10 @@ import {
 } from "../services"
 import { handleCommand } from "../services/CommandService"
 import { seedProtectedGroupsOnFirstRun } from "../services/FirstRunService"
-import { runSettingReactions } from "../services/SettingsReactions"
+import {
+	runProtectedGroupRemovalReaction,
+	runSettingReactions
+} from "../services/SettingsReactions"
 import type { Message } from "../types/messages"
 import {
 	parseAiRuleResponse,
@@ -43,6 +47,7 @@ export default defineBackground(() => {
 	// below. Registered before the first update (first-run seeding included), so
 	// every write is followed by its reactions.
 	settings.registerReactions(runSettingReactions)
+	protectedGroupService.registerRemovalReaction(runProtectedGroupRemovalReaction)
 
 	// One shared load promise: parallel handlers waking the worker must not read
 	// and seed the same storage twice. A failed load resets it so the next call
@@ -104,14 +109,19 @@ export default defineBackground(() => {
 
 			// Must run before anything writes to storage: an empty storage.local is
 			// what identifies a first run.
-			await seedProtectedGroupsOnFirstRun(titles =>
-				settings
-					.update({ protectedGroupTitles: titles }, { force: true })
-					.then(() => undefined)
+			await seedProtectedGroupsOnFirstRun(byWindow =>
+				protectedGroupService.replaceAll(byWindow)
 			)
 
 			await aiService.initialize()
 			await initI18n(tabGroupState.userLocale)
+
+			// Load the per-window lists, migrate the old global list if present,
+			// and reconcile saved windows with the live groups before anything
+			// rearranges the strip or handles a rename (UI-10).
+			await protectedGroupService.initialize({
+				freshBrowserSession: !(await sessionAlreadyStarted())
+			})
 
 			// A rename that happened while the worker was asleep is already in
 			// the browser; the session ledger still has the old title. Compare
@@ -289,18 +299,20 @@ export default defineBackground(() => {
 						break
 
 					case "getProtectedGroups":
-						result = { titles: tabGroupState.protectedGroupTitles }
+						result = { titles: protectedGroupService.getTitles(msg.windowId) }
 						break
 
 					case "addProtectedGroup": {
-						await settings.protect(msg.title)
-						result = { titles: tabGroupState.protectedGroupTitles }
+						await protectedGroupService.protect(msg.windowId, msg.title)
+						result = { titles: protectedGroupService.getTitles(msg.windowId) }
 						break
 					}
 
 					case "removeProtectedGroup": {
-						await settings.unprotect(msg.title)
-						result = { titles: tabGroupState.protectedGroupTitles }
+						await protectedGroupService.unprotect(msg.windowId, msg.title, {
+							refile: true
+						})
+						result = { titles: protectedGroupService.getTitles(msg.windowId) }
 						break
 					}
 
@@ -970,9 +982,29 @@ export default defineBackground(() => {
 			try {
 				await ensureStateLoaded()
 				await groupRenameService.remember(group)
+				await protectedGroupService.attachSnapshotsToWindow(group.windowId)
 			} catch (error) {
 				console.error("[tabGroups.onCreated] Error handling group creation:", error)
 			}
+		})
+	}
+
+	// A window created or restored with protected groups gets the saved list of
+	// a closed window back (UI-10 Q1/Q2). tabGroups.onCreated catches restored
+	// groups; this delayed pass catches a window whose groups arrive after the
+	// window event itself.
+	if (browser.windows?.onCreated) {
+		browser.windows.onCreated.addListener(createdWindow => {
+			const windowId = createdWindow?.id
+			if (typeof windowId !== "number") return
+			setTimeout(async () => {
+				try {
+					await ensureStateLoaded()
+					await protectedGroupService.attachSnapshotsToWindow(windowId)
+				} catch (error) {
+					console.error("[windows.onCreated] Error restoring protected groups:", error)
+				}
+			}, 500)
 		})
 	}
 
@@ -991,8 +1023,28 @@ export default defineBackground(() => {
 				await tabGroupService.rememberGroupColor(group)
 
 				await renamed
+
+				// Session managers create a group first and set its title in a later
+				// update. Now that the name is known, a snapshot from a closed window
+				// can claim it (UI-10 Q17).
+				if (group.title) {
+					await protectedGroupService.attachSnapshotsToWindow(group.windowId)
+				}
 			} catch (error) {
 				console.error("[tabGroups.onUpdated] Error handling group update:", error)
+			}
+		})
+	}
+
+	// A group moved to another window keeps its id only in Firefox; protection
+	// stays with the old window and is handled there (UI-10 Q10).
+	if (browser.tabGroups?.onMoved) {
+		browser.tabGroups.onMoved.addListener(async group => {
+			try {
+				await ensureStateLoaded()
+				await groupRenameService.handleMoved(group)
+			} catch (error) {
+				console.error("[tabGroups.onMoved] Error handling group move:", error)
 			}
 		})
 	}
@@ -1005,7 +1057,7 @@ export default defineBackground(() => {
 			try {
 				console.log(`[tabGroups.onRemoved] Group ${group.id} was removed`)
 				await ensureStateLoaded()
-				await groupRenameService.forget(group.id)
+				await groupRenameService.handleRemoved(group)
 				tabCloseFocusService.scheduleRecord()
 			} catch (error) {
 				console.error("[tabGroups.onRemoved] Error handling group removal:", error)

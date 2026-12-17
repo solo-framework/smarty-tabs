@@ -27,9 +27,10 @@ if (changeInfo.pinned === false) {
 
 ## Protected Groups
 
-Auto-grouping never touches a group whose title is on the protected list. The
-list is always explicit — the extension does not try to work out which groups
-you made yourself.
+Auto-grouping never touches a group whose title is on the protected list of its
+window. Each window has its own list, and the popup or sidebar shows the list of
+the window it belongs to. The list is always explicit — the extension does not
+try to work out which groups you made yourself.
 
 - **Adding**: right-click a tab in the group → "Protect group from auto-grouping".
   Or open the popup or sidebar, click **Create protected group**, name it, and a
@@ -38,30 +39,41 @@ you made yourself.
   You can also assign a shortcut to the **Create protected group** command: the
   popup opens with this form in the window that had focus when you pressed the
   keys; after creating or cancelling, the popup closes.
-- **Removing**: the popup and sidebar list every protected group; removing one
-  hands it straight back to auto-grouping.
+- **Removing**: removing a protected entry with its cross hands the group
+  straight back to auto-grouping in that window. Closing the last tab of the
+  last group with a protected name, or ungrouping all its tabs, removes the
+  entry from that window's list without rearranging any tabs. An entry stays
+  while another group in the same window still carries the same name.
+- **Closing a window**: keeps that window's list as a saved snapshot. When the
+  window comes back — undo close, session restore, or a new window that holds a
+  group with a protected name from the snapshot — the protection returns. The
+  snapshot survives browser restarts and is kept until a window with a matching
+  protected group appears; each matched name is consumed from it, and unmatched
+  names wait for another window. Session managers that create groups first and
+  set their titles afterwards are matched when the title arrives.
 - **At install**: groups that already existed the first time the extension runs
-  are protected automatically. A group present before the extension has ever run
-  cannot have been created by it, so this needs no guesswork — it stops a fresh
-  install from dissolving organization you built by hand.
+  are protected automatically in their windows. A group present before the
+  extension has ever run cannot have been created by it, so this needs no
+  guesswork — it stops a fresh install from dissolving organization you built by
+  hand.
 
 Protected groups are skipped by automatic grouping, by the "Group Tabs" button,
 and by "Ungroup All". To dissolve one, use the browser's own right-click menu.
 
 Titles are matched with any sort-index prefix stripped, so the "Number groups"
 setting doesn't break protection. Renaming a protected group moves the protection
-to the new name; the entry for the old name stays only while another window has
-a group carrying it. The browser reports the title on every keystroke while it
-is being edited, including a temporary empty value or "System". Those values
-never replace the last meaningful name while the group exists, however long
-the field stays empty, so the entry keeps the previous name until a usable
-title is typed and then follows it. The list stores names, not group instances:
-when a group disappears (for example, all its tabs are closed or the browser
-removes it), its entry stays and will protect any new group created with that
-name. Remove an entry explicitly with its cross to resume auto-grouping.
-Renames made while the extension is disabled are not
-seen — protect the group again from the tab's context menu. Renaming never
-rearranges the strip.
+to the new name in the same window; another window has its own list and is not
+changed. The browser reports the title on every keystroke while it is being
+edited, including a temporary empty value or "System"; those values never
+replace the last meaningful name while the group exists, however long the field
+stays empty, so the entry keeps the previous name until a usable title is typed
+and then follows it. The list is window state: a browser restart or session
+manager restore brings the list back for the groups that returned, while entries
+without a live group leave the window's list; an unclaimed snapshot keeps its
+names for a later restore. Moving a group to another window does not move its
+protection; protect it there again. Renames made while the extension is disabled
+are not seen — protect the group again from the tab's context menu. Renaming
+never rearranges the strip.
 
 ## Consolidating Groups Across Windows
 
@@ -438,7 +450,7 @@ This provides ~95% reliability by extending the retry window to ~775ms while kee
 > **Not in the interface yet.** The AI section was removed from the settings
 > screen and AI Assist from the rule editor so the interface can be reworked;
 > the services, the message contract and the styles are unchanged. See
-> [`tasks/UI-02-ai-section-return.md`](../tasks/UI-02-ai-section-return.md).
+> [UI-02 — вернуть раздел AI после доработки](https://github.com/solo-framework/smarty-tabs-tasks/issues/36).
 
 All AI features run entirely on-device using [WebLLM](https://github.com/mlc-ai/web-llm) with WebGPU acceleration. No tab data leaves the browser.
 

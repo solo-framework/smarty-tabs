@@ -10,6 +10,7 @@ vi.mock("../utils/storage", async () => ({
 	groupColorMapping: { getValue: vi.fn().mockResolvedValue({}) }
 }))
 
+import { protectedGroupService } from "../services/ProtectedGroupService"
 import { tabGroupService } from "../services/TabGroupService"
 
 /**
@@ -22,6 +23,7 @@ describe("Group consolidation", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState(DEFAULT_STATE)
+		protectedGroupService.adopt({})
 	})
 
 	afterEach(() => {
@@ -118,7 +120,8 @@ describe("Group consolidation", () => {
 		})
 
 		it("should skip protected groups", async () => {
-			adoptState({ ...DEFAULT_STATE, protectedGroupTitles: ["Wikipedia"] })
+			adoptState(DEFAULT_STATE)
+			protectedGroupService.adopt({ "10": ["Wikipedia"], "20": ["Wikipedia"] })
 			setup(
 				[
 					[1, "Wikipedia", 10],

@@ -29,7 +29,6 @@ export type SettingEffect =
 	| "index-off"
 	| "menus-visibility"
 	| "reinit-i18n"
-	| "refile-when-removed"
 
 /**
  * The names that reach the reaction interpreter. `none` never leaves the
@@ -140,13 +139,6 @@ export const SETTINGS_SCHEMA = {
 		validate: (value: unknown): boolean =>
 			typeof value === "string" && USER_LOCALES.includes(value as UserLocale),
 		effect: "reinit-i18n"
-	},
-	protectedGroupTitles: {
-		default: [],
-		validate: (value: unknown): boolean =>
-			Array.isArray(value) &&
-			value.every(title => typeof title === "string" && title.trim().length > 0),
-		effect: "refile-when-removed"
 	}
 } satisfies { [K in SettingsKey]: SettingSchemaEntry<K> }
 

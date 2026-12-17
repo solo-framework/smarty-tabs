@@ -20,7 +20,8 @@ vi.mock("../utils/storage", async () => ({
 	}
 }))
 
-import { settings, tabGroupState } from "../services/Settings"
+import { protectedGroupService } from "../services/ProtectedGroupService"
+import { settings } from "../services/Settings"
 import { tabGroupService } from "../services/TabGroupService"
 import { groupTitleMatchesName, protectedNameKey } from "../utils/ProtectedGroupName"
 
@@ -30,6 +31,7 @@ describe("UI-05 — protected group names ignore case", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({})
 		settings.adopt({ autoGroupingEnabled: true })
 		mockBrowser.tabGroups.query.mockResolvedValue([])
 	})
@@ -39,11 +41,8 @@ describe("UI-05 — protected group names ignore case", () => {
 	})
 
 	function protect(...titles: string[]): void {
-		adoptState({
-			...DEFAULT_STATE,
-			minimumTabsForGroup: 1,
-			protectedGroupTitles: titles
-		})
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({ "1": titles })
 		settings.adopt({ autoGroupingEnabled: true })
 	}
 
@@ -58,9 +57,10 @@ describe("UI-05 — protected group names ignore case", () => {
 	it("UI-05-T2 — a title that differs only in case is still protected", () => {
 		protect("Work")
 
-		expect(tabGroupService.isProtectedTitle("work")).toBe(true)
-		expect(tabGroupService.isProtectedTitle("3. WORK")).toBe(true)
-		expect(tabGroupService.isProtectedTitle("Workshop")).toBe(false)
+		expect(tabGroupService.isProtectedTitle(1, "work")).toBe(true)
+		expect(tabGroupService.isProtectedTitle(1, "3. WORK")).toBe(true)
+		expect(tabGroupService.isProtectedTitle(1, "Workshop")).toBe(false)
+		expect(tabGroupService.isProtectedTitle(2, "work")).toBe(false)
 	})
 
 	it("UI-05-T2 — auto-grouping leaves a tab in such a group alone", async () => {
@@ -93,21 +93,22 @@ describe("UI-05 — protected group names ignore case", () => {
 	it("UI-05-T3 — protecting another case does not add a second entry", async () => {
 		protect("Work")
 
-		await settings.protect("WORK")
+		await protectedGroupService.protect(1, "WORK")
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["Work"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["Work"])
 	})
 
 	it("UI-05-T3 — unprotecting removes every case variant", async () => {
 		protect("Work", "Docs", "work")
 
-		await settings.unprotect(" 1. WORK ")
+		await protectedGroupService.unprotect(1, " 1. WORK ")
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["Docs"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["Docs"])
 	})
 
 	it("UI-05-T4 — a group with the same name in another case is refused", async () => {
-		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, protectedGroupTitles: ["PROJECT"] })
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({ "1": ["PROJECT"] })
 		settings.adopt({ autoGroupingEnabled: false })
 		mockBrowser.tabGroups.query.mockResolvedValue([{ id: 5, title: "project", windowId: 1 }])
 
@@ -118,7 +119,8 @@ describe("UI-05 — protected group names ignore case", () => {
 	})
 
 	it("UI-05-T5 — a protection recorded in another case survives a failed attempt", async () => {
-		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, protectedGroupTitles: ["work"] })
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({ "1": ["work"] })
 		settings.adopt({ autoGroupingEnabled: false })
 		mockBrowser.tabs.create.mockResolvedValue({ id: 77, windowId: 1 })
 		mockBrowser.tabs.group.mockRejectedValue(new Error("grouping failed"))
@@ -126,6 +128,6 @@ describe("UI-05 — protected group names ignore case", () => {
 		const result = await tabGroupService.createProtectedGroup("Work", 1)
 
 		expect(result).toEqual({ success: false, error: "failed" })
-		expect(tabGroupState.protectedGroupTitles).toEqual(["work"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["work"])
 	})
 })

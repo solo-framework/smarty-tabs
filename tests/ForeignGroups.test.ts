@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { protectedGroupService } from "../services/ProtectedGroupService"
 import { settings } from "../services/Settings"
 import type { CustomRule } from "../types"
 import { DEFAULT_STATE } from "../types/storage"
@@ -35,6 +36,7 @@ describe("Groups created by others", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState(DEFAULT_STATE)
+		protectedGroupService.adopt({})
 		settings.adopt({ autoGroupingEnabled: true })
 		settings.adopt({ minimumTabsForGroup: 5 })
 		mocks.getGroupColor.mockResolvedValue(null)
@@ -46,7 +48,7 @@ describe("Groups created by others", () => {
 
 	describe("checkGroupThreshold", () => {
 		function groupWithTabs(group: { id: number; title?: string }, urls: string[]): void {
-			mockBrowser.tabGroups.query.mockResolvedValue([group])
+			mockBrowser.tabGroups.query.mockResolvedValue([{ ...group, windowId: 1 }])
 			mockBrowser.tabs.query.mockResolvedValue(
 				urls.map((url, index) => ({
 					id: 100 + index,
@@ -133,9 +135,9 @@ describe("Groups created by others", () => {
 
 		it("should leave a protected group alone even when we could have built it", async () => {
 			adoptState({
-				...DEFAULT_STATE,
-				protectedGroupTitles: ["Example"]
+				...DEFAULT_STATE
 			})
+			protectedGroupService.adopt({ "1": ["Example"] })
 			settings.adopt({ minimumTabsForGroup: 5 })
 			groupWithTabs({ id: OWN_GROUP_ID, title: "Example" }, ["https://example.com"])
 

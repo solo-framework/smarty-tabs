@@ -26,23 +26,29 @@ vi.mock("../utils/storage", async () => ({
 }))
 
 import { GroupRenameService } from "../services/GroupRenameService"
-import { settings, tabGroupState } from "../services/Settings"
-import { groupTitleById, protectedGroupTitles } from "../utils/storage"
+import { protectedGroupService } from "../services/ProtectedGroupService"
+import { settings } from "../services/Settings"
+import { groupTitleById, protectedGroupsByWindow } from "../utils/storage"
 
 const sessionGet = vi.mocked(groupTitleById.getValue)
 const sessionSet = vi.mocked(groupTitleById.setValue)
-const listWrite = vi.mocked(protectedGroupTitles.setValue)
+const listWrite = vi.mocked(protectedGroupsByWindow.setValue)
 
 function group(id: number, title: string | undefined, windowId = 1) {
 	return { id, title, windowId, color: "blue", collapsed: false, shared: false }
+}
+
+function update(id: number, title: string | undefined, windowId = 1) {
+	return { id, title, windowId }
 }
 
 describe("UI-08 — a protected group survives a live rename", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({})
 		settings.adopt({ autoGroupingEnabled: true })
-		sessionGet.mockResolvedValue({ "42": "TEST" })
+		sessionGet.mockResolvedValue({ "42": { title: "TEST", windowId: 1 } })
 		sessionSet.mockResolvedValue(undefined)
 		mockBrowser.tabGroups.query.mockResolvedValue([])
 	})
@@ -50,11 +56,13 @@ describe("UI-08 — a protected group survives a live rename", () => {
 	afterEach(() => {
 		vi.useRealTimers()
 		settings.registerReactions(null)
+		protectedGroupService.registerRemovalReaction(null)
+		protectedGroupService.adopt({})
 		vi.clearAllMocks()
 	})
 
 	function protect(...titles: string[]): void {
-		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1, protectedGroupTitles: titles })
+		protectedGroupService.adopt({ "1": titles })
 		settings.adopt({ autoGroupingEnabled: true })
 	}
 
@@ -63,21 +71,21 @@ describe("UI-08 — a protected group survives a live rename", () => {
 		protect("TEST")
 		const service = new GroupRenameService()
 
-		await service.handleUpdated({ id: 42, title: "TEST" })
-		await service.handleUpdated({ id: 42, title: "" })
+		await service.handleUpdated(update(42, "TEST"))
+		await service.handleUpdated(update(42, ""))
 		await vi.advanceTimersByTimeAsync(10000)
-		expect(tabGroupState.protectedGroupTitles).toEqual(["TEST"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["TEST"])
 
-		await service.handleUpdated({ id: 42, title: "Т" })
-		await service.handleUpdated({ id: 42, title: "ТЕ" })
-		await service.handleUpdated({ id: 42, title: "ТЕСТ" })
+		await service.handleUpdated(update(42, "Т"))
+		await service.handleUpdated(update(42, "ТЕ"))
+		await service.handleUpdated(update(42, "ТЕСТ"))
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["ТЕСТ"])
-		expect(sessionSet).toHaveBeenLastCalledWith({ "42": "ТЕСТ" })
+		expect(protectedGroupService.getTitles(1)).toEqual(["ТЕСТ"])
+		expect(sessionSet).toHaveBeenLastCalledWith({ "42": { title: "ТЕСТ", windowId: 1 } })
 
-		await service.handleUpdated({ id: 42, title: "TEST" })
+		await service.handleUpdated(update(42, "TEST"))
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["TEST"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["TEST"])
 	})
 
 	it("UI-08-T2 — rapid title updates are applied in order", async () => {
@@ -86,14 +94,14 @@ describe("UI-08 — a protected group survives a live rename", () => {
 		const service = new GroupRenameService()
 
 		await Promise.all([
-			service.handleUpdated({ id: 42, title: "" }),
-			service.handleUpdated({ id: 42, title: "Т" }),
-			service.handleUpdated({ id: 42, title: "ТЕ" }),
-			service.handleUpdated({ id: 42, title: "ТЕСТ" })
+			service.handleUpdated(update(42, "")),
+			service.handleUpdated(update(42, "Т")),
+			service.handleUpdated(update(42, "ТЕ")),
+			service.handleUpdated(update(42, "ТЕСТ"))
 		])
 		await vi.advanceTimersByTimeAsync(10000)
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["ТЕСТ"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["ТЕСТ"])
 		expect(listWrite).toHaveBeenCalled()
 	})
 
@@ -102,13 +110,13 @@ describe("UI-08 — a protected group survives a live rename", () => {
 		protect("TEST")
 		const service = new GroupRenameService()
 
-		await service.handleUpdated({ id: 42, title: "System" })
+		await service.handleUpdated(update(42, "System"))
 		await vi.advanceTimersByTimeAsync(10000)
-		expect(tabGroupState.protectedGroupTitles).toEqual(["TEST"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["TEST"])
 
-		await service.handleUpdated({ id: 42, title: "Systemic" })
+		await service.handleUpdated(update(42, "Systemic"))
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["Systemic"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["Systemic"])
 	})
 
 	it("UI-08-T4 — returning to the old title keeps the entry", async () => {
@@ -116,35 +124,35 @@ describe("UI-08 — a protected group survives a live rename", () => {
 		protect("TEST")
 		const service = new GroupRenameService()
 
-		await service.handleUpdated({ id: 42, title: "" })
-		await service.handleUpdated({ id: 42, title: "TEST" })
+		await service.handleUpdated(update(42, ""))
+		await service.handleUpdated(update(42, "TEST"))
 		await vi.advanceTimersByTimeAsync(10000)
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["TEST"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["TEST"])
 	})
 
 	it("UI-08-T5 — an empty group across a worker restart keeps the old name", async () => {
 		protect("TEST")
-		sessionGet.mockResolvedValue({ "42": "TEST" })
+		sessionGet.mockResolvedValue({ "42": { title: "TEST", windowId: 1 } })
 		mockBrowser.tabGroups.query.mockResolvedValue([group(42, "")])
 
 		const fresh = new GroupRenameService()
 		await fresh.seed()
-		expect(tabGroupState.protectedGroupTitles).toEqual(["TEST"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["TEST"])
 
 		mockBrowser.tabGroups.query.mockResolvedValue([])
-		await fresh.handleUpdated({ id: 42, title: "ТЕСТ" })
+		await fresh.handleUpdated(update(42, "ТЕСТ"))
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["ТЕСТ"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["ТЕСТ"])
 	})
 
 	it("UI-08-T6 — a direct rename to Cyrillic keeps the protection", async () => {
 		protect("TEST")
 		const service = new GroupRenameService()
 
-		await service.handleUpdated({ id: 42, title: "ТЕСТ" })
+		await service.handleUpdated(update(42, "ТЕСТ"))
 
-		expect(tabGroupState.protectedGroupTitles).toEqual(["ТЕСТ"])
-		expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({})
+		expect(protectedGroupService.getTitles(1)).toEqual(["ТЕСТ"])
+		expect(mockBrowser.tabGroups.query).toHaveBeenCalledWith({ windowId: 1 })
 	})
 })

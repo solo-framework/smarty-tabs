@@ -34,18 +34,22 @@ let popupPage: Page
 const MANUAL_GROUP = "My Reading List"
 
 async function getProtected(page: Page): Promise<string[]> {
-	const result = (await sendMessage(page, "getProtectedGroups")) as { titles: string[] }
+	const windowId = await page.evaluate(async () => (await chrome.windows.getCurrent()).id)
+	const result = (await sendMessage(page, "getProtectedGroups", { windowId })) as {
+		titles: string[]
+	}
 	return result.titles
 }
 
 async function setProtected(page: Page, titles: string[]): Promise<void> {
 	// Goes through the background so its in-memory state matches storage —
 	// writing to storage.local directly would leave the service worker stale.
+	const windowId = await page.evaluate(async () => (await chrome.windows.getCurrent()).id)
 	for (const title of await getProtected(page)) {
-		await sendMessage(page, "removeProtectedGroup", { title })
+		await sendMessage(page, "removeProtectedGroup", { windowId, title })
 	}
 	for (const title of titles) {
-		await sendMessage(page, "addProtectedGroup", { title })
+		await sendMessage(page, "addProtectedGroup", { windowId, title })
 	}
 }
 
@@ -152,7 +156,10 @@ test.describe("Protected groups", () => {
 		await enableAutoGroup(popupPage)
 		await popupPage.waitForTimeout(500)
 
-		await sendMessage(popupPage, "removeProtectedGroup", { title: MANUAL_GROUP })
+		const windowId = await popupPage.evaluate(
+			async () => (await chrome.windows.getCurrent()).id
+		)
+		await sendMessage(popupPage, "removeProtectedGroup", { windowId, title: MANUAL_GROUP })
 		await popupPage.waitForTimeout(1500)
 
 		expect(await getProtected(popupPage)).toEqual([])
@@ -198,7 +205,7 @@ test.describe("Protected groups", () => {
 		await page.waitForTimeout(500)
 
 		await expect(page.locator("#protectedGroupsList")).toBeHidden()
-		await expect(page.locator("#protectedGroupsContainer")).toBeHidden()
+		await expect(page.locator("#protectedGroupsContainer")).toBeVisible()
 
 		await page.close()
 	})

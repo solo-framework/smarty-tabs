@@ -28,6 +28,30 @@ export type UserLocale = "auto" | "en" | "de" | "es" | "ru"
 export type GroupColorMapping = Record<string, TabGroupColor>
 
 /**
+ * Protected group names by live window id. Owned by the protected groups module,
+ * not the settings module: the list belongs to a window, not to the profile.
+ * Closed-window snapshots from the current browser session may also sit here
+ * under their old window id until the next session start moves them to
+ * `protectedGroupSnapshots`.
+ */
+export type ProtectedGroupsByWindow = Record<string, string[]>
+
+/**
+ * Saved protected lists of closed windows that have not been claimed yet.
+ * Each entry is the list of one closed window. Survives browser restarts and
+ * window-id reuse because snapshots are not tied to a live window id.
+ */
+export type ProtectedGroupSnapshots = string[][]
+
+/**
+ * Last known title and window of every tab group, by group id (UI-06, UI-10).
+ */
+export interface GroupTitleLedgerEntry {
+	title: string
+	windowId?: number
+}
+
+/**
  * Mapping of rule IDs to CustomRule objects
  */
 export type CustomRulesMapping = Record<string, CustomRule>
@@ -78,11 +102,13 @@ export interface StorageSchema {
 	/** User-selected UI locale override ("auto" = follow browser) */
 	userLocale: UserLocale
 	/**
-	 * Group titles auto-grouping must never touch. Declared by the user, never
-	 * inferred — seeded once at install from groups that already existed, and
-	 * edited from the group's right-click menu.
+	 * Group titles auto-grouping must never touch, per window. Owned by the
+	 * protected groups module; seeded once at install from groups that already
+	 * existed and edited from the group's context menu or the settings screen.
 	 */
-	protectedGroupTitles: string[]
+	protectedGroupsByWindow: ProtectedGroupsByWindow
+	/** Saved protected lists of closed windows waiting for a matching window */
+	protectedGroupSnapshots: ProtectedGroupSnapshots
 }
 
 /**
@@ -105,7 +131,6 @@ export type SettingsStorageKey =
 	| "indexGroupTitles"
 	| "hideContextMenu"
 	| "userLocale"
-	| "protectedGroupTitles"
 
 /**
  * The part of `StorageSchema` the settings module owns. A patch of this shape
@@ -131,6 +156,8 @@ export type StorageUpdate = Partial<StorageSchema>
  */
 export const DEFAULT_STATE: StorageSchema = {
 	...SETTINGS_DEFAULTS,
+	protectedGroupsByWindow: {},
+	protectedGroupSnapshots: [],
 	customRules: {},
 	groupColorMapping: {},
 	aiEnabled: false,

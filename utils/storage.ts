@@ -13,6 +13,9 @@ import type {
 	CustomRulesMapping,
 	GroupByMode,
 	GroupColorMapping,
+	GroupTitleLedgerEntry,
+	ProtectedGroupSnapshots,
+	ProtectedGroupsByWindow,
 	SortDirection,
 	TabGroupColor,
 	UserLocale
@@ -34,9 +37,27 @@ export const systemGroupEnabled = storage.defineItem<boolean>("local:systemGroup
 	fallback: DEFAULT_STATE.systemGroupEnabled
 })
 
-export const protectedGroupTitles = storage.defineItem<string[]>("local:protectedGroupTitles", {
-	fallback: DEFAULT_STATE.protectedGroupTitles
-})
+/** Protected group names per window (UI-10); owned by ProtectedGroupService. */
+export const protectedGroupsByWindow = storage.defineItem<ProtectedGroupsByWindow>(
+	"local:protectedGroupsByWindow",
+	{ fallback: {} }
+)
+
+/** Closed-window protected snapshots waiting for a matching window (UI-10). */
+export const protectedGroupSnapshots = storage.defineItem<ProtectedGroupSnapshots>(
+	"local:protectedGroupSnapshots",
+	{ fallback: [] }
+)
+
+/**
+ * Pre-UI-10 global protected list. Read once by ProtectedGroupService to
+ * distribute its entries across the windows that have those groups, then
+ * cleared; never used as live state again.
+ */
+export const legacyProtectedGroupTitles = storage.defineItem<string[]>(
+	"local:protectedGroupTitles",
+	{ fallback: [] }
+)
 
 export const deferGroupingUntilSeen = storage.defineItem<boolean>("local:deferGroupingUntilSeen", {
 	fallback: DEFAULT_STATE.deferGroupingUntilSeen
@@ -55,16 +76,21 @@ export const groupColorMapping = storage.defineItem<GroupColorMapping>("local:gr
 })
 
 /**
- * Last known title of every tab group, by group id (UI-06).
+ * Last known title and window of every tab group, by group id (UI-06, UI-10).
  *
  * A group id is meaningful only while the browser session lasts, so this lives
  * in the session area and expires with the ids it names. It still survives the
- * service worker stopping, which is what makes a rename detectable when the
- * worker was asleep when it happened.
+ * service worker stopping, which is what makes a rename or a cross-window move
+ * detectable when the worker was asleep when it happened. Old string-only
+ * entries from before UI-10 are still accepted by the service and upgraded on
+ * the next write.
  */
-export const groupTitleById = storage.defineItem<Record<string, string>>("session:groupTitleById", {
-	fallback: {}
-})
+export const groupTitleById = storage.defineItem<Record<string, GroupTitleLedgerEntry | string>>(
+	"session:groupTitleById",
+	{
+		fallback: {}
+	}
+)
 
 export const minimumTabsForGroup = storage.defineItem<number>("local:minimumTabsForGroup", {
 	fallback: DEFAULT_STATE.minimumTabsForGroup

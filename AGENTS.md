@@ -193,11 +193,11 @@ Firefox MV3 dev mode doesn't support hot reload due to a [Mozilla bug](https://b
 
 ### Issue tracker
 
-Issues, specs and findings live as one markdown card per item under `tasks/`, indexed in `tasks/README.md`. See `docs/agents/issue-tracker.md`.
+Issues, specs and findings live as GitHub issues in the private repository `solo-framework/smarty-tabs-tasks`; work with them through `gh`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five canonical triage labels, recorded on each card's `Labels:` line. See `docs/agents/triage-labels.md`.
+Default five canonical triage labels, applied as GitHub labels to issues. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

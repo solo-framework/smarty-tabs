@@ -8,8 +8,9 @@ import type { CustomRule, TabGroupColor } from "../types"
 import { extractDomain } from "../utils/DomainUtils"
 import { t } from "../utils/i18n"
 import { stripIndexPrefix } from "../utils/TitlePrefix"
+import { protectedGroupService } from "./ProtectedGroupService"
 import { rulesService } from "./RulesService"
-import { settings, tabGroupState } from "./Settings"
+import { tabGroupState } from "./Settings"
 import { tabGroupService } from "./TabGroupService"
 
 /**
@@ -280,7 +281,7 @@ class ContextMenuService {
 	 * popup, where every protected title is listed together.
 	 */
 	private async handleProtectGroup(tab?: Browser.tabs.Tab): Promise<void> {
-		if (!tab?.id || !tab.groupId || tab.groupId === -1) {
+		if (!tab?.id || typeof tab.windowId !== "number" || !tab.groupId || tab.groupId === -1) {
 			console.log("[ContextMenuService] Tab is not in a group, nothing to protect")
 			return
 		}
@@ -296,12 +297,12 @@ class ContextMenuService {
 				return
 			}
 
-			if (tabGroupService.isProtectedTitle(title)) {
+			if (tabGroupService.isProtectedTitle(tab.windowId, title)) {
 				console.log(`[ContextMenuService] Group "${title}" is already protected`)
 				return
 			}
 
-			await settings.protect(title)
+			await protectedGroupService.protect(tab.windowId, title)
 
 			console.log(`[ContextMenuService] Protected group "${title}" from auto-grouping`)
 		} catch (error) {

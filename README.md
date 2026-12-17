@@ -23,6 +23,88 @@ Step-by-step instructions: [docs/INSTALL-FROM-FILE.md](docs/INSTALL-FROM-FILE.md
 | Firefox | 149+    | Supported (Manifest V3, Tab Groups API)             |
 | Chrome  | 127+    | Supported (Manifest V3, Tab Groups API)             |
 
+## Use Cases
+
+By default, the extension groups tabs by domain: open a few pages from one site
+and they move into a group named after it. That works well, but work rarely fits
+on a single site — it always spans several different addresses. For such cases
+the extension offers two tools.
+
+A custom rule is a named condition that collects tabs from several sites into
+one group. You need it when a topic involves a recurring set of sites: you
+describe it once, and after that tabs are filed automatically. A rule takes
+priority over automatic domain grouping, and editing it immediately re-arranges
+tabs that are already open.
+
+A protected group is a group that automatic grouping does not touch. You need it
+when you decide the group's contents yourself.
+
+Below are scenarios in which these tools solve different tasks.
+
+### A Project: Issue Tracker, Repository, Docs, and Staging
+
+Work on an issue usually takes four or five tabs: the issue in the tracker, a
+branch or pull request in the repository, a documentation page, and a staging
+environment. Different sites, one topic. Without any setup you get four groups —
+tracker, github, docs, staging — and to get back to the issue you have to search
+for it across the whole tab strip.
+
+Create a custom rule, for example Project Alpha, and list all the addresses in
+it. If other tasks use the same site, narrow the URL pattern: for example, the
+rule `github.com/org/alpha-repo` matches only that repository, while the other
+repositories stay in their own groups. The tracker or documentation can likewise
+be limited to the relevant section.
+
+The rule itself can have its own minimum-tabs threshold — then the group does not
+appear because of one random page, but forms once there is enough material. When
+the project is finished, close the tabs, and delete the rule or adjust it for the
+next project.
+
+### Working with a Client: Email, CRM, and Chat
+
+A client involves three or four services: email, CRM, chat, a document drive, and
+so on. All of them are one working context, and you keep switching between them.
+At the same time there are many clients, and everyone uses the same services, so
+automatic domain grouping does not fit here: it would mix the correspondence of
+all clients into one group.
+
+Each client gets its own protected group holding all of its tabs: for example, the client's section in the CRM, a chat channel, a folder, or email.
+
+When work on a client is done, the whole group can be closed at once.
+
+### Inbox: File As You Go, Sort Later
+
+During the day, tabs arrive in a stream: a link from chat, an email, an issue,
+someone else's article, a repository with an example. There is no time to sort
+them right away, and if you leave them as they are, automatic grouping spreads
+them across domains and the connection between them is lost.
+
+Create a protected group called Inbox (with the **Create protected group**
+button in settings or by pressing the extension's keyboard shortcut). New tabs
+get into it in two ways: by dragging or with the **New tab in the active group**
+command. In the latter case, make a tab in Inbox active and open a new one — it
+appears straight inside the group.
+
+The key here is protection: a tab in Inbox does not move to a group of its own
+domain. While the group is unsorted, it can be collapsed so it does not take up
+space. In the evening, expand the group: what you need moves to topic groups or
+gets a rule, and the rest is closed.
+
+### A Topic Group
+
+You can create a group called Video and set a custom rule with, for example,
+`youtube.com`, `vimeo.com`, and `rutube.com`. Tabs opened at these addresses move
+into the Video group.
+
+### How to Choose
+
+| Situation | What fits | Why |
+| --- | --- | --- |
+| One topic across several recurring sites: video on YouTube, Vimeo, and Rutube; a project in the tracker, repository, docs, and staging | Custom rule | Sites are listed once, and after that tabs are filed automatically; the rule takes priority over domain grouping |
+| Sites shared by many topics (one GitHub, one tracker) | Custom rule narrowed by URL | Only the relevant repository or section gets into the group; the site's other pages stay in their own groups |
+| Multiple clients on the same services | A protected group per client | A domain rule would mix clients, while here you decide the group's contents yourself |
+| Tabs pile up in a stream and are sorted later | An Inbox protected group | Automatic grouping does not touch it, so its contents do not scatter across domains |
+
 ## Features
 
 - **Grouping modes** — group tabs by domain, by subdomain, or only by custom
@@ -99,9 +181,10 @@ Example use cases:
 
 ### Protected Groups
 
-The extension never touches a group whose title is on the protected list.
-The list is explicit: the extension does not guess which groups were made by
-hand.
+The extension never touches a group whose title is on the protected list of its
+window. Each window has its own list, and the popup or sidebar lists the
+protected groups of the current window. The list is explicit: the extension
+does not guess which groups were made by hand.
 
 - Create a protected group from settings (**Create protected group**), or
   assign a shortcut to the **Create protected group** command: the extension
@@ -110,17 +193,26 @@ hand.
   that had focus when you pressed the keys; the popup closes after creating or
   cancelling.
 - Protect an existing group from the tab's context menu: **Protect group from
-  auto-grouping**.
+  auto-grouping**. The entry goes to the list of that tab's window.
 - Groups that already existed the first time the extension ran are protected
-  automatically.
-- Renaming a protected group moves the protection to the new name; a change
-  that only changes case updates the stored spelling.
+  automatically in their windows.
+- Renaming a protected group moves the protection to the new name in the same
+  window; a change that only changes case updates the stored spelling. Another
+  window has its own list and keeps its own protection.
 - Protected groups are skipped by automatic grouping, **Group tabs**, and
   **Ungroup all**. Remove an entry from the protected list to hand the group
   back to automatic grouping.
-- The list stores names, not groups: an entry stays after its group is gone
-  (for example, when all its tabs are closed) and protects any new group with
-  the same name again. Remove it with its cross to end that protection.
+- Closing the last tab of the last group with a protected name, or ungrouping
+  its tabs, removes the entry from that window without touching other tabs. An
+  entry stays while another group in the same window still carries the name.
+- Closing a window keeps its list as a saved snapshot. When the window comes
+  back — undo close, session restore, or a new window holding a group with a
+  protected name from the snapshot — the protection returns. The snapshot
+  survives browser restarts and is kept until a window with a matching
+  protected group appears; each matched name is consumed from it, and unmatched
+  names wait for another window.
+- Moving a group to another window does not move its protection; protect it in
+  the new window again.
 
 ### Blacklist
 
@@ -190,8 +282,7 @@ the same URL pattern syntax as normal rules and support exclusions.
 
 ### Keyboard Shortcuts
 
-The extension registers eight commands, plus the browser's built-in popup
-command:
+The extension registers commands:
 
 | Command                             | What it does                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------- |
