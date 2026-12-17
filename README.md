@@ -99,9 +99,10 @@ Example use cases:
 
 ### Protected Groups
 
-The extension never touches a group whose title is on the protected list.
-The list is explicit: the extension does not guess which groups were made by
-hand.
+The extension never touches a group whose title is on the protected list of its
+window. Each window has its own list, and the popup or sidebar lists the
+protected groups of the current window. The list is explicit: the extension
+does not guess which groups were made by hand.
 
 - Create a protected group from settings (**Create protected group**), or
   assign a shortcut to the **Create protected group** command: the extension
@@ -110,17 +111,26 @@ hand.
   that had focus when you pressed the keys; the popup closes after creating or
   cancelling.
 - Protect an existing group from the tab's context menu: **Protect group from
-  auto-grouping**.
+  auto-grouping**. The entry goes to the list of that tab's window.
 - Groups that already existed the first time the extension ran are protected
-  automatically.
-- Renaming a protected group moves the protection to the new name; a change
-  that only changes case updates the stored spelling.
+  automatically in their windows.
+- Renaming a protected group moves the protection to the new name in the same
+  window; a change that only changes case updates the stored spelling. Another
+  window has its own list and keeps its own protection.
 - Protected groups are skipped by automatic grouping, **Group tabs**, and
   **Ungroup all**. Remove an entry from the protected list to hand the group
   back to automatic grouping.
-- The list stores names, not groups: an entry stays after its group is gone
-  (for example, when all its tabs are closed) and protects any new group with
-  the same name again. Remove it with its cross to end that protection.
+- Closing the last tab of the last group with a protected name, or ungrouping
+  its tabs, removes the entry from that window without touching other tabs. An
+  entry stays while another group in the same window still carries the name.
+- Closing a window keeps its list as a saved snapshot. When the window comes
+  back — undo close, session restore, or a new window holding a group with a
+  protected name from the snapshot — the protection returns. The snapshot
+  survives browser restarts and is kept until a window with a matching
+  protected group appears; each matched name is consumed from it, and unmatched
+  names wait for another window.
+- Moving a group to another window does not move its protection; protect it in
+  the new window again.
 
 ### Blacklist
 

@@ -49,8 +49,7 @@ vi.mock("../utils/storage", () => {
 		"sortGroupsDirection",
 		"indexGroupTitles",
 		"hideContextMenu",
-		"userLocale",
-		"protectedGroupTitles"
+		"userLocale"
 	]) {
 		module[key] = h.makeItem(key)
 	}
@@ -130,11 +129,15 @@ describe("Settings", () => {
 			expect(tabGroupState.autoGroupingEnabled).toBe(true)
 		})
 
-		it("writes an unchanged value only when forced, as first-run seeding needs", async () => {
-			await settings.update({ protectedGroupTitles: [] }, { force: true })
+		it("writes nothing for a patch whose value did not change", async () => {
+			await settings.update({ minimumTabsForGroup: DEFAULT_STATE.minimumTabsForGroup })
 
-			expect(writtenKeys()).toEqual(["protectedGroupTitles"])
-			expect(h.items.get("protectedGroupTitles")?.setValue).toHaveBeenCalledWith([])
+			expect(writtenKeys()).toEqual([])
+		})
+		it("UI-10-T10 — the protected list is no longer a setting", () => {
+			expect(SETTINGS_KEYS).toHaveLength(14)
+			expect(SETTINGS_KEYS).not.toContain("protectedGroupTitles")
+			expect(settings.get()).not.toHaveProperty("protectedGroupTitles")
 		})
 	})
 
@@ -172,36 +175,14 @@ describe("Settings", () => {
 
 			expect(DEFAULT_STATE).toEqual({
 				...settingsDefaults(),
+				protectedGroupsByWindow: {},
+				protectedGroupSnapshots: [],
 				customRules: {},
 				groupColorMapping: {},
 				aiEnabled: false,
 				aiProvider: "webllm",
 				aiModelId: "Qwen2.5-3B-Instruct-q4f16_1-MLC"
 			})
-		})
-	})
-
-	describe("protected titles", () => {
-		it("ST-09-T5 — normalises a title, ignores duplicates and removes exactly one", async () => {
-			await settings.protect("  3. GitHub ")
-
-			expect(tabGroupState.protectedGroupTitles).toEqual(["GitHub"])
-
-			await settings.protect("GitHub")
-			expect(tabGroupState.protectedGroupTitles).toEqual(["GitHub"])
-
-			await settings.protect("Docs")
-			expect(tabGroupState.protectedGroupTitles).toEqual(["GitHub", "Docs"])
-
-			await settings.unprotect("GitHub")
-			expect(tabGroupState.protectedGroupTitles).toEqual(["Docs"])
-		})
-
-		it("ignores an empty title", async () => {
-			await settings.protect("   ")
-
-			expect(tabGroupState.protectedGroupTitles).toEqual([])
-			expect(writtenKeys()).toEqual([])
 		})
 	})
 

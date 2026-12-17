@@ -96,7 +96,7 @@
 		"description": "Label for the list of groups protected from auto-grouping."
 	},
 	"settingProtectedGroupsHelp": {
-		"message": "Rechtsklick auf einen Tab schützt seine Gruppe, oder erstellen Sie hier eine geschützte Gruppe. Entfernen gibt die Gruppe wieder für die automatische Gruppierung frei",
+		"message": "Rechtsklick auf einen Tab schützt seine Gruppe in diesem Fenster, oder erstellen Sie hier eine geschützte Gruppe. Entfernen gibt die Gruppe wieder für die automatische Gruppierung frei",
 		"description": "Help text explaining how to add and remove protected groups."
 	},
 	"settingProtectedGroupsCreate": {

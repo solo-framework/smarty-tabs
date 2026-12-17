@@ -23,8 +23,7 @@ const SETTINGS_KEYS = [
 	"sortGroupsDirection",
 	"indexGroupTitles",
 	"hideContextMenu",
-	"userLocale",
-	"protectedGroupTitles"
+	"userLocale"
 ] as const
 
 const h = vi.hoisted(() => {
@@ -43,8 +42,7 @@ const h = vi.hoisted(() => {
 			"sortGroupsDirection",
 			"indexGroupTitles",
 			"hideContextMenu",
-			"userLocale",
-			"protectedGroupTitles"
+			"userLocale"
 		].map(key => [
 			key,
 			{
@@ -66,9 +64,21 @@ const h = vi.hoisted(() => {
 		rulesItem: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		groupColorMapping: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		groupTitleById: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
+		protectedGroupsByWindow: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
+		protectedGroupSnapshots: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
+		legacyProtectedGroupTitles: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		cachedAiSuggestions: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		getGroupColor: vi.fn(),
 		updateGroupColor: vi.fn(),
+		protectedGroupService: {
+			registerRemovalReaction: vi.fn(),
+			initialize: vi.fn(),
+			replaceAll: vi.fn(),
+			getTitles: vi.fn(),
+			protect: vi.fn(),
+			unprotect: vi.fn(),
+			attachSnapshotsToWindow: vi.fn()
+		},
 		tabGroupService: {
 			groupAllTabs: vi.fn(),
 			groupAllTabsManually: vi.fn(),
@@ -84,6 +94,7 @@ const h = vi.hoisted(() => {
 			moveTabToItsGroupWindow: vi.fn(),
 			createProtectedGroup: vi.fn(),
 			handleTabUpdate: vi.fn(),
+			rememberGroupColor: vi.fn(),
 			markAsNewTab: vi.fn(),
 			isNewTabUrl: vi.fn(),
 			collapseOtherGroups: vi.fn()
@@ -104,9 +115,16 @@ vi.mock("../utils/storage", async () => ({
 	customRules: h.rulesItem,
 	groupColorMapping: h.groupColorMapping,
 	groupTitleById: h.groupTitleById,
+	protectedGroupsByWindow: h.protectedGroupsByWindow,
+	protectedGroupSnapshots: h.protectedGroupSnapshots,
+	legacyProtectedGroupTitles: h.legacyProtectedGroupTitles,
 	cachedAiSuggestions: h.cachedAiSuggestions,
 	getGroupColor: h.getGroupColor,
 	updateGroupColor: h.updateGroupColor
+}))
+
+vi.mock("../services/ProtectedGroupService", () => ({
+	protectedGroupService: h.protectedGroupService
 }))
 
 vi.mock("../services/ai", () => ({ aiService: h.aiService, webLlmProvider: {} }))
@@ -191,12 +209,23 @@ function resetMocks(): void {
 		h.rulesItem,
 		h.groupColorMapping,
 		h.groupTitleById,
+		h.protectedGroupsByWindow,
+		h.protectedGroupSnapshots,
+		h.legacyProtectedGroupTitles,
 		h.cachedAiSuggestions
 	]) {
 		item.getValue.mockResolvedValue({})
 		item.setValue.mockResolvedValue(undefined)
 		item.watch.mockReturnValue(() => {})
 	}
+	h.protectedGroupSnapshots.getValue.mockResolvedValue([])
+	h.legacyProtectedGroupTitles.getValue.mockResolvedValue([])
+	h.protectedGroupService.getTitles.mockReturnValue([])
+	h.protectedGroupService.replaceAll.mockResolvedValue(undefined)
+	h.protectedGroupService.initialize.mockResolvedValue(undefined)
+	h.protectedGroupService.protect.mockResolvedValue([])
+	h.protectedGroupService.unprotect.mockResolvedValue([])
+	h.protectedGroupService.attachSnapshotsToWindow.mockResolvedValue(false)
 	h.getGroupColor.mockResolvedValue(null)
 	h.updateGroupColor.mockResolvedValue(undefined)
 	h.rulesInitialize.mockResolvedValue(undefined)
@@ -381,5 +410,59 @@ describe("CR-07 — startup work runs once per browser session", () => {
 		await vi.waitFor(() => expect(sessionStore.browserSessionStarted).toBe(true))
 
 		expect(h.tabGroupService.groupAllTabs).not.toHaveBeenCalled()
+	})
+
+	it("UI-10-T10 — protected group messages carry the window id", async () => {
+		await loadBackground()
+		await vi.waitFor(() => expect(h.protectedGroupService.initialize).toHaveBeenCalledTimes(1))
+
+		const listener = mockBrowser.runtime.onMessage.addListener.mock.calls.at(-1)?.[0] as (
+			message: Record<string, unknown>,
+			sender: unknown,
+			sendResponse: (response: unknown) => void
+		) => void
+		const respond = (message: Record<string, unknown>) =>
+			new Promise<Record<string, unknown>>(resolve => {
+				listener(message, {}, response =>
+					resolve((response ?? {}) as Record<string, unknown>)
+				)
+			})
+
+		h.protectedGroupService.getTitles.mockReturnValue(["Work"])
+		await expect(respond({ action: "getProtectedGroups", windowId: 7 })).resolves.toEqual({
+			titles: ["Work"]
+		})
+		expect(h.protectedGroupService.getTitles).toHaveBeenCalledWith(7)
+
+		h.protectedGroupService.protect.mockResolvedValue(["Work", "Docs"])
+		h.protectedGroupService.getTitles.mockReturnValue(["Work", "Docs"])
+		await expect(
+			respond({ action: "addProtectedGroup", windowId: 7, title: "Docs" })
+		).resolves.toEqual({ titles: ["Work", "Docs"] })
+		expect(h.protectedGroupService.protect).toHaveBeenCalledWith(7, "Docs")
+
+		h.protectedGroupService.unprotect.mockResolvedValue(["Work"])
+		h.protectedGroupService.getTitles.mockReturnValue(["Work"])
+		await expect(
+			respond({ action: "removeProtectedGroup", windowId: 7, title: "Docs" })
+		).resolves.toEqual({ titles: ["Work"] })
+		expect(h.protectedGroupService.unprotect).toHaveBeenCalledWith(7, "Docs", {
+			refile: true
+		})
+	})
+
+	it("UI-10-T13 — a group title arriving after creation triggers snapshot matching", async () => {
+		await loadBackground()
+		await vi.waitFor(() => expect(h.protectedGroupService.initialize).toHaveBeenCalledTimes(1))
+
+		const onUpdated = mockBrowser.tabGroups.onUpdated.addListener.mock.calls[0][0] as (group: {
+			id: number
+			title?: string
+			windowId: number
+		}) => Promise<void>
+
+		await onUpdated({ id: 7, title: "Work", windowId: 9 })
+
+		expect(h.protectedGroupService.attachSnapshotsToWindow).toHaveBeenCalledWith(9)
 	})
 })

@@ -21,7 +21,8 @@ vi.mock("../utils/storage", async () => ({
 	}
 }))
 
-import { settings, tabGroupState } from "../services/Settings"
+import { protectedGroupService } from "../services/ProtectedGroupService"
+import { settings } from "../services/Settings"
 import { tabGroupService } from "../services/TabGroupService"
 import { tabSortService } from "../services/TabSortService"
 import { renderSettingsScreen } from "../ui/settingsView"
@@ -71,6 +72,7 @@ describe("UI-04 — createProtectedGroup", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({})
 		settings.adopt({ autoGroupingEnabled: false })
 		mockBrowser.tabGroups.query.mockResolvedValue([])
 		mockBrowser.tabs.create.mockResolvedValue({ id: 77, windowId: 1 })
@@ -82,6 +84,7 @@ describe("UI-04 — createProtectedGroup", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks()
+		protectedGroupService.adopt({})
 	})
 
 	function group(id: number, title: string, windowId: number) {
@@ -118,7 +121,7 @@ describe("UI-04 — createProtectedGroup", () => {
 	it("UI-04-T4 — protects the title before the tab exists", async () => {
 		let protectedBeforeCreate = false
 		mockBrowser.tabs.create.mockImplementation(async () => {
-			protectedBeforeCreate = tabGroupState.protectedGroupTitles.includes("Work")
+			protectedBeforeCreate = protectedGroupService.getTitles(1).includes("Work")
 			return { id: 77, windowId: 1 }
 		})
 
@@ -144,12 +147,12 @@ describe("UI-04 — createProtectedGroup", () => {
 	})
 
 	it("UI-04-T5 — reuses a title that is already protected", async () => {
-		settings.adopt({ protectedGroupTitles: ["Work"] })
+		protectedGroupService.adopt({ "1": ["Work"] })
 
 		const result = await tabGroupService.createProtectedGroup("Work", 1)
 
 		expect(result.success).toBe(true)
-		expect(tabGroupState.protectedGroupTitles).toEqual(["Work"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["Work"])
 	})
 
 	it("UI-04-T6 — closes the tab and removes the added title on failure", async () => {
@@ -159,17 +162,17 @@ describe("UI-04 — createProtectedGroup", () => {
 
 		expect(result).toEqual({ success: false, error: "failed" })
 		expect(mockBrowser.tabs.remove).toHaveBeenCalledWith(77)
-		expect(tabGroupState.protectedGroupTitles).not.toContain("Work")
+		expect(protectedGroupService.getTitles(1)).not.toContain("Work")
 	})
 
 	it("UI-04-T6 — keeps a title that was protected before the attempt", async () => {
-		settings.adopt({ protectedGroupTitles: ["Work"] })
+		protectedGroupService.adopt({ "1": ["Work"] })
 		mockBrowser.tabs.group.mockRejectedValue(new Error("grouping failed"))
 
 		const result = await tabGroupService.createProtectedGroup("Work", 1)
 
 		expect(result).toEqual({ success: false, error: "failed" })
-		expect(tabGroupState.protectedGroupTitles).toEqual(["Work"])
+		expect(protectedGroupService.getTitles(1)).toEqual(["Work"])
 	})
 })
 

@@ -60,7 +60,6 @@ export interface SimpleMessage extends BaseMessage {
 		| "getGroupsCollapseState"
 		| "planGroupConsolidation"
 		| "consolidateGroups"
-		| "getProtectedGroups"
 		| "getCustomRules"
 		| "getRulesStats"
 		| "exportRules"
@@ -98,10 +97,19 @@ export interface MoveTabToGroupWindowMessage extends BaseMessage {
 }
 
 /**
- * Add a group title to the protected list
+ * Read the protected group names of one window.
+ */
+export interface GetProtectedGroupsMessage extends BaseMessage {
+	action: "getProtectedGroups"
+	windowId: number
+}
+
+/**
+ * Add a group title to the protected list of one window
  */
 export interface AddProtectedGroupMessage extends BaseMessage {
 	action: "addProtectedGroup"
+	windowId: number
 	title: string
 }
 
@@ -150,10 +158,11 @@ export interface ShowProtectedGroupDialogResponse {
 }
 
 /**
- * Remove a group title from the protected list
+ * Remove a group title from the protected list of one window
  */
 export interface RemoveProtectedGroupMessage extends BaseMessage {
 	action: "removeProtectedGroup"
+	windowId: number
 	title: string
 }
 
@@ -208,6 +217,7 @@ export type Message =
 	| GetSettingsMessage
 	| UpdateSettingsMessage
 	| MoveTabToGroupWindowMessage
+	| GetProtectedGroupsMessage
 	| AddProtectedGroupMessage
 	| RemoveProtectedGroupMessage
 	| CreateProtectedGroupMessage

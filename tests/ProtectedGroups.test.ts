@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { protectedGroupService } from "../services/ProtectedGroupService"
 import { settings } from "../services/Settings"
 import { DEFAULT_STATE } from "../types/storage"
 import { adoptState } from "./helpers/state"
@@ -30,6 +31,7 @@ describe("Protected groups", () => {
 		// These tests are about protection, not the group-size threshold: pin the
 		// threshold so a single tab still forms a group (ST-05).
 		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({})
 		settings.adopt({ autoGroupingEnabled: true })
 		mockBrowser.tabGroups.query.mockResolvedValue([])
 		mockBrowser.tabs.group.mockResolvedValue(100)
@@ -40,11 +42,8 @@ describe("Protected groups", () => {
 	})
 
 	function protect(...titles: string[]): void {
-		adoptState({
-			...DEFAULT_STATE,
-			minimumTabsForGroup: 1,
-			protectedGroupTitles: titles
-		})
+		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({ "1": titles })
 		settings.adopt({ autoGroupingEnabled: true })
 	}
 
@@ -64,23 +63,24 @@ describe("Protected groups", () => {
 
 	describe("isProtectedTitle", () => {
 		it("should be false when nothing is protected", () => {
-			expect(tabGroupService.isProtectedTitle("Shopping")).toBe(false)
+			expect(tabGroupService.isProtectedTitle(1, "Shopping")).toBe(false)
 		})
 
-		it("should match a protected title", () => {
+		it("should match a protected title in its own window only", () => {
 			protect("Shopping")
-			expect(tabGroupService.isProtectedTitle("Shopping")).toBe(true)
-			expect(tabGroupService.isProtectedTitle("Reading")).toBe(false)
+			expect(tabGroupService.isProtectedTitle(1, "Shopping")).toBe(true)
+			expect(tabGroupService.isProtectedTitle(1, "Reading")).toBe(false)
+			expect(tabGroupService.isProtectedTitle(2, "Shopping")).toBe(false)
 		})
 
 		it("should ignore a sort-index prefix", () => {
 			protect("Shopping")
-			expect(tabGroupService.isProtectedTitle("3. Shopping")).toBe(true)
+			expect(tabGroupService.isProtectedTitle(1, "3. Shopping")).toBe(true)
 		})
 
 		it("should handle an untitled group", () => {
 			protect("Shopping")
-			expect(tabGroupService.isProtectedTitle(undefined)).toBe(false)
+			expect(tabGroupService.isProtectedTitle(1, undefined)).toBe(false)
 		})
 	})
 
@@ -101,7 +101,6 @@ describe("Protected groups", () => {
 			adoptState({
 				...DEFAULT_STATE,
 				minimumTabsForGroup: 1,
-				protectedGroupTitles: ["Shopping"],
 				customRules: {
 					"rule-1": {
 						id: "rule-1",

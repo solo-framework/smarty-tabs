@@ -43,8 +43,7 @@ vi.mock("../utils/storage", () => {
 		"sortGroupsDirection",
 		"indexGroupTitles",
 		"hideContextMenu",
-		"userLocale",
-		"protectedGroupTitles"
+		"userLocale"
 	]) {
 		module[key] = h.makeItem(key)
 	}

@@ -30,11 +30,10 @@ import {
 import {
 	groupTitleMatchesName,
 	normalizeProtectedGroupName,
-	protectedNameKey,
 	validateProtectedGroupName
 } from "../utils/ProtectedGroupName"
 import { AUTO_COLLAPSE_DELAY_RANGE, MINIMUM_TABS_RANGE } from "../utils/settingsSchema"
-import { cachedAiSuggestions } from "../utils/storage"
+import { cachedAiSuggestions, protectedGroupsByWindow } from "../utils/storage"
 import { helpPageFile } from "./helpPage"
 import { openShortcutSettings, shortcutSettingsAddress } from "./shortcutSettings"
 
@@ -50,9 +49,6 @@ const autoGroupToggle = document.getElementById("autoGroupToggle") as HTMLInputE
 const groupNewTabsToggle = document.getElementById("groupNewTabsToggle") as HTMLInputElement
 const systemGroupToggle = document.getElementById("systemGroupToggle") as HTMLInputElement
 const deferGroupingToggle = document.getElementById("deferGroupingToggle") as HTMLInputElement
-const protectedGroupsContainer = document.getElementById(
-	"protectedGroupsContainer"
-) as HTMLDivElement
 const protectedGroupsList = document.getElementById("protectedGroupsList") as HTMLDivElement
 const createProtectedGroupButton = document.getElementById(
 	"createProtectedGroupButton"
@@ -712,7 +708,6 @@ type SettingsControl =
 	| { path: SettingsPath; view: "number"; element: HTMLInputElement; min: number; max: number }
 	| { path: SettingsPath; view: "select"; element: HTMLSelectElement }
 	| { path: SettingsPath; view: "choice"; element: HTMLElement }
-	| { path: SettingsPath; view: "list"; element: HTMLElement }
 
 type ChoiceControl = Extract<SettingsControl, { view: "choice" }>
 
@@ -722,7 +717,6 @@ const SETTINGS_CONTROLS: readonly SettingsControl[] = [
 	{ path: "groupByMode", view: "choice", element: groupByBar },
 	{ path: "systemGroupEnabled", view: "checkbox", element: systemGroupToggle },
 	{ path: "groupNewTabs", view: "checkbox", element: groupNewTabsToggle },
-	{ path: "protectedGroupTitles", view: "list", element: protectedGroupsContainer },
 	{
 		path: "minimumTabsForGroup",
 		view: "number",
@@ -772,9 +766,6 @@ function renderSettings(snapshot: SettingsSnapshot): void {
 				break
 			case "choice":
 				renderChoice(control, value)
-				break
-			case "list":
-				renderProtectedGroups(value as readonly string[])
 				break
 		}
 	}
@@ -837,7 +828,7 @@ async function refreshLocale(locale: UserLocale): Promise<void> {
 	if (openHelpLink) openHelpLink.href = helpPageFile(effectiveLocale)
 	updateRulesDisplay()
 	updateBlacklistDisplay()
-	if (currentSettings) renderProtectedGroups(currentSettings.protectedGroupTitles)
+	renderProtectedGroups(currentProtectedGroups)
 }
 
 // One change handler for every simple control: the markup path decides which
@@ -847,7 +838,7 @@ document.addEventListener("change", event => {
 	if (!(target instanceof HTMLElement)) return
 
 	const control = SETTINGS_CONTROLS.find(
-		item => item.view !== "choice" && item.view !== "list" && item.element === target
+		item => item.view !== "choice" && item.element === target
 	)
 	if (!control) return
 
@@ -893,15 +884,16 @@ document.addEventListener("click", event => {
 	void applySettingsPatch({ [control.path]: value } as SettingsPatch)
 })
 
-// Initialize — read one settings snapshot, then load the override catalog if
-// any and translate the DOM. Dynamic lists (rules, blacklist, cached AI
-// suggestions) are loaded AFTER i18n is ready so their JS-rendered strings pick
-// up the right locale.
+// Initialize — read one settings snapshot and the current window's protected
+// list, then load the override catalog if any and translate the DOM. Dynamic
+// lists (rules, blacklist, protected groups, cached AI suggestions) are loaded
+// AFTER i18n is ready so their JS-rendered strings pick up the right locale.
 const i18nReady: Promise<void> = (async () => {
 	const snapshot = await loadSettings()
 	const locale: UserLocale = snapshot?.userLocale ?? "auto"
 	languageSelect.value = locale
 	await refreshLocale(locale)
+	await loadProtectedGroups()
 })()
 updateVersionDisplay()
 updateBrowserDisplay()
@@ -931,10 +923,54 @@ function syncGroupNewTabsAvailability(systemGroupEnabled: boolean): void {
 		?.classList.toggle("disabled", !systemGroupEnabled)
 }
 
+let currentProtectedGroups: string[] = []
+let surfaceWindowId: number | null = null
+let protectedGroupsWatchStarted = false
+
+async function resolveSurfaceWindow(): Promise<number | null> {
+	if (surfaceWindowId !== null) return surfaceWindowId
+	try {
+		const current = await browser.windows.getCurrent()
+		surfaceWindowId = current?.id ?? null
+	} catch (error) {
+		console.error("Could not resolve the current window:", error)
+		surfaceWindowId = null
+	}
+	return surfaceWindowId
+}
+
+/** Loads the protected list of this window and keeps it live across changes. */
+async function loadProtectedGroups(): Promise<void> {
+	const windowId = await resolveSurfaceWindow()
+	if (windowId === null) {
+		currentProtectedGroups = []
+		renderProtectedGroups(currentProtectedGroups)
+		return
+	}
+
+	const response = await sendMessage<{ titles?: string[] }>({
+		action: "getProtectedGroups",
+		windowId
+	})
+	if (Array.isArray(response?.titles)) {
+		currentProtectedGroups = response.titles
+		renderProtectedGroups(currentProtectedGroups)
+	}
+
+	if (!protectedGroupsWatchStarted) {
+		protectedGroupsWatchStarted = true
+		protectedGroupsByWindow.watch(value => {
+			const titles = value?.[String(windowId)]
+			currentProtectedGroups = Array.isArray(titles) ? [...titles] : []
+			renderProtectedGroups(currentProtectedGroups)
+		})
+	}
+}
+
 /**
- * Renders the groups the user protected from auto-grouping. The row and its
- * Create button stay visible when the list is empty; only the chips disappear,
- * so the way to add the first group is never hidden.
+ * Renders the groups the user protected from auto-grouping in this window. The
+ * row and its Create button stay visible when the list is empty; only the chips
+ * disappear, so the way to add the first group is never hidden.
  */
 function renderProtectedGroups(titles: readonly string[]): void {
 	protectedGroupsList.innerHTML = ""
@@ -953,12 +989,19 @@ function renderProtectedGroups(titles: readonly string[]): void {
 		remove.textContent = "\u00d7"
 		remove.title = t("settingProtectedGroupsRemove", "Resume auto-grouping for this group")
 		remove.addEventListener("click", () => {
-			// Removing a chip hands the name back to auto-grouping, so every entry
-			// with that name goes: a leftover "Work"/"work" pair must not keep the
-			// group protected after its chip was dismissed.
-			const key = protectedNameKey(title)
-			const remaining = titles.filter(item => protectedNameKey(item) !== key)
-			void applySettingsPatch({ protectedGroupTitles: remaining })
+			void (async () => {
+				const windowId = await resolveSurfaceWindow()
+				if (windowId === null) return
+				const response = await sendMessage<{ titles?: string[] }>({
+					action: "removeProtectedGroup",
+					windowId,
+					title
+				})
+				if (Array.isArray(response?.titles)) {
+					currentProtectedGroups = response.titles
+					renderProtectedGroups(currentProtectedGroups)
+				}
+			})().catch(error => console.error("Could not remove protected group:", error))
 		})
 
 		chip.appendChild(label)
@@ -1131,6 +1174,7 @@ protectedGroupForm.addEventListener("submit", async event => {
 
 		if (response?.success) {
 			protectedGroupDialog.close()
+			void loadProtectedGroups()
 			return
 		}
 

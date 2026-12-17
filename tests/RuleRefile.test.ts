@@ -25,6 +25,10 @@ vi.mock("../utils/storage", async () => ({
 		getValue: vi.fn().mockResolvedValue({}),
 		setValue: vi.fn().mockResolvedValue(undefined)
 	},
+	groupTitleById: {
+		getValue: vi.fn().mockResolvedValue({}),
+		setValue: vi.fn().mockResolvedValue(undefined)
+	},
 	cachedAiSuggestions: {
 		getValue: vi.fn().mockResolvedValue(null),
 		setValue: vi.fn().mockResolvedValue(undefined)

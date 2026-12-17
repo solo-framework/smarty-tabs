@@ -41,10 +41,20 @@ for those.
   for example "Auto-Group Mode" is now "Group tabs automatically", and the two
   surfaces no longer use different words for the same group-by mode.
 - A group left alone by auto-grouping is now called a **protected group** in
-  the interface, help page and documentation, matching the `protectedGroupTitles`
-  setting and the code. The context menu says "Protect group from auto-grouping"
+  the interface, help page and documentation, matching the code. The context menu says "Protect group from auto-grouping"
   and the button says "Create protected group". The old wording called it an
   excluded group.
+- Protected groups now belong to a window: each window has its own list, the
+  settings screen shows the current window's list, and the settings module no
+  longer owns the list. Closing the last group with a protected name in a
+  window (last tab closed or tabs ungrouped) removes its entry from that window;
+  closing a window keeps its list as a snapshot and returns the protection when
+  the window comes back with a matching group; the snapshot survives browser
+  restarts and is consumed name by name until claimed, including sessions
+  restored later by session managers. Matching also runs when a group title
+  arrives after creation. Moving a group to another window does not move its
+  protection. The old global list is split between windows with live groups
+  once on update. See `docs/adr/0004-protected-group-belongs-to-window.md`.
 
 ### Removed
 

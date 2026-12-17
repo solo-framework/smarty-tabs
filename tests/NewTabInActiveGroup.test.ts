@@ -23,6 +23,7 @@ vi.mock("../utils/storage", async () => ({
 	}
 }))
 
+import { protectedGroupService } from "../services/ProtectedGroupService"
 import { tabGroupService } from "../services/TabGroupService"
 import { tabSortService } from "../services/TabSortService"
 import config from "../wxt.config"
@@ -38,6 +39,7 @@ describe("ST-14 — new tab in the active group", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		adoptState({ ...DEFAULT_STATE, minimumTabsForGroup: 1 })
+		protectedGroupService.adopt({})
 		mockBrowser.tabs.query.mockResolvedValue([
 			{ id: ACTIVE_TAB_ID, windowId: 1, groupId: GROUP_ID, index: 3, pinned: false }
 		])
@@ -138,9 +140,9 @@ describe("ST-14 — new tab in the active group", () => {
 		adoptState({
 			...DEFAULT_STATE,
 			minimumTabsForGroup: 1,
-			autoGroupingEnabled: false,
-			protectedGroupTitles: ["Work"]
+			autoGroupingEnabled: false
 		})
+		protectedGroupService.adopt({ "1": ["Work"] })
 		mockBrowser.tabGroups.query.mockResolvedValue([
 			{ id: GROUP_ID, title: "work", windowId: 1 }
 		])
