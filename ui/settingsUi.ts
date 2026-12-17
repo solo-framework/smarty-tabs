@@ -7,6 +7,7 @@
  * once. Importing this module wires up whichever document is hosting it.
  */
 
+import { consumeProtectedGroupDialogRequest } from "../services/ProtectedGroupShortcutService"
 import { settings } from "../services/Settings"
 import type { CustomRule, SettingsPatch, SettingsSnapshot, UserLocale } from "../types"
 import type { AiGroupSuggestion } from "../types/ai-messages"
@@ -14,7 +15,9 @@ import type {
 	CreateProtectedGroupResult,
 	Message,
 	ProtectedGroupError,
-	SettingsResponse
+	SettingsResponse,
+	ShowProtectedGroupDialogMessage,
+	ShowProtectedGroupDialogResponse
 } from "../types/messages"
 import { extractDomain } from "../utils/DomainUtils"
 import {
@@ -66,6 +69,9 @@ const groupByBar = document.querySelector<HTMLElement>(
 	'[data-settings-path="groupByMode"]'
 ) as HTMLElement
 const minimumTabsInput = document.getElementById("minimumTabsInput") as HTMLInputElement
+
+/** The shortcut always works on the popup; the sidebar stays out of it. */
+const isPopupFrame = document.body.classList.contains("frame-popup")
 
 // Auto-collapse Elements
 const autoCollapseToggle = document.getElementById("autoCollapseToggle") as HTMLInputElement
@@ -972,6 +978,8 @@ function renderProtectedGroups(titles: readonly string[]): void {
 let protectedGroupWindowId: number | null = null
 let protectedGroupBusy = false
 let protectedGroupCheck = 0
+/** Set only while the dialog was opened by the shortcut or its pending request. */
+let protectedGroupCloseSurface = false
 
 const PROTECTED_GROUP_ERRORS: readonly ProtectedGroupError[] = [
 	"empty",
@@ -1013,6 +1021,14 @@ function setProtectedGroupError(error: ProtectedGroupError | null): void {
 	protectedGroupError.classList.toggle("hidden", error === null)
 }
 
+function isShowProtectedGroupDialogMessage(
+	message: unknown
+): message is ShowProtectedGroupDialogMessage {
+	if (typeof message !== "object" || message === null) return false
+	const candidate = message as { action?: unknown; windowId?: unknown }
+	return candidate.action === "showProtectedGroupDialog" && typeof candidate.windowId === "number"
+}
+
 async function hasGroupWithName(name: string): Promise<boolean> {
 	if (protectedGroupWindowId === null || !browser.tabGroups) return false
 
@@ -1052,19 +1068,37 @@ function resetProtectedGroupDialog(): void {
 	setProtectedGroupError(null)
 }
 
-async function openProtectedGroupDialog(): Promise<void> {
-	try {
-		const current = await browser.windows.getCurrent()
-		protectedGroupWindowId = current?.id ?? null
-	} catch (error) {
-		console.error("Could not resolve the current window:", error)
-		protectedGroupWindowId = null
+async function openProtectedGroupDialog(
+	options: { windowId?: number; closeSurfaceAfter?: boolean } = {}
+): Promise<void> {
+	if (protectedGroupDialog.open) return
+
+	let windowId = options.windowId
+	if (windowId === undefined) {
+		try {
+			const current = await browser.windows.getCurrent()
+			windowId = current?.id
+		} catch (error) {
+			console.error("Could not resolve the current window:", error)
+			windowId = undefined
+		}
 	}
 
+	// The window lookup above can yield while another shortcut arrives.
+	if (protectedGroupDialog.open) return
+
+	protectedGroupWindowId = windowId ?? null
+	protectedGroupCloseSurface = options.closeSurfaceAfter === true
 	resetProtectedGroupDialog()
 	protectedGroupDialog.showModal()
 	protectedGroupNameInput.focus()
 }
+
+protectedGroupDialog.addEventListener("close", () => {
+	const closeSurface = protectedGroupCloseSurface
+	protectedGroupCloseSurface = false
+	if (closeSurface) window.close()
+})
 
 protectedGroupNameInput.addEventListener("input", () => {
 	void validateProtectedGroupNameInput()
@@ -1777,7 +1811,46 @@ async function loadCachedSuggestions(): Promise<void> {
 // (Edit/Delete buttons, empty state, truncation suffix, etc.) render in the
 // user's chosen locale on first paint. Subsequent calls (from event handlers)
 // already run after i18nReady has resolved.
-i18nReady.then(() => {
+i18nReady.then(async () => {
+	if (isPopupFrame) {
+		const pendingWindowId = await consumeProtectedGroupDialogRequest()
+		if (pendingWindowId !== null) {
+			await openProtectedGroupDialog({
+				windowId: pendingWindowId,
+				closeSurfaceAfter: true
+			})
+		}
+	}
 	loadCachedSuggestions()
 	loadCustomRules()
 })
+
+// A shortcut pressed while the popup is already open cannot reopen it: the
+// background asks this already loaded popup to show the same dialog.
+if (isPopupFrame) {
+	browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+		if (!isShowProtectedGroupDialogMessage(message)) return
+
+		void (async () => {
+			try {
+				await i18nReady
+				const current = await browser.windows.getCurrent()
+				if (current?.id !== message.windowId) {
+					sendResponse({ delivered: false } satisfies ShowProtectedGroupDialogResponse)
+					return
+				}
+				if (!protectedGroupDialog.open) {
+					await openProtectedGroupDialog({
+						windowId: message.windowId,
+						closeSurfaceAfter: false
+					})
+				}
+				sendResponse({ delivered: true } satisfies ShowProtectedGroupDialogResponse)
+			} catch (error) {
+				console.error("[Settings UI] Could not open the protected group dialog:", error)
+				sendResponse({ delivered: false } satisfies ShowProtectedGroupDialogResponse)
+			}
+		})()
+		return true
+	})
+}

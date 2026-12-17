@@ -82,7 +82,7 @@ describe("DOC-01 — README rewrite", () => {
 		}
 	})
 
-	it("DOC-01-T5 — both READMEs list seven commands and say no keys are assigned", () => {
+	it("DOC-01-T5 — both READMEs list eight commands and say no keys are assigned", () => {
 		for (const command of [
 			"turn auto-grouping on or off",
 			"group all tabs now",
@@ -91,6 +91,7 @@ describe("DOC-01 — README rewrite", () => {
 			"move tab to its group's window",
 			"switch to previous tab",
 			"new tab in the active group",
+			"create protected group",
 			"no keys are assigned by default"
 		]) {
 			expect(enFlat.toLowerCase()).toContain(command)
@@ -103,6 +104,7 @@ describe("DOC-01 — README rewrite", () => {
 			"перенести вкладку в окно её группы",
 			"перейти на предыдущую вкладку",
 			"новая вкладка в активной группе",
+			"создать защищённую группу",
 			"по умолчанию сочетания клавиш не назначены"
 		]) {
 			expect(ruFlat.toLowerCase()).toContain(command)
@@ -116,10 +118,12 @@ describe("DOC-01 — README rewrite", () => {
 		}
 	})
 
-	it("DOC-01-T7 — both READMEs use the current name and Firefox 142+", () => {
+	it("DOC-01-T7 — both READMEs use the current name, Firefox 149+ and Chrome 127+", () => {
 		for (const text of [en, ru]) {
 			expect(text).not.toContain("Auto Tab Groups")
-			expect(text).toContain("142+")
+			expect(text).toContain("149+")
+			expect(text).toContain("127+")
+			expect(text).not.toContain("142+")
 			expect(text).not.toContain("139+")
 		}
 	})

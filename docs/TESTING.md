@@ -167,6 +167,16 @@ tests/e2e/
       group on the protected list
 - [ ] With "New tabs in System" on, the new tab stays in the active group and is
       not pulled into System
+- [ ] Assign a key to "Create protected group"
+- [ ] Pressing it opens the popup with the "Create protected group" form for the
+      focused window; Create creates the protected group and closes the popup,
+      Cancel and Escape close the popup without creating anything
+- [ ] With two windows open, the group is created in the window that was focused
+      when the shortcut was pressed
+- [ ] With the popup already open, pressing the shortcut opens the form in it;
+      after Create or Cancel the settings screen stays open
+- [ ] With the form already open, pressing the shortcut again keeps the typed
+      name and does not reset the form
 
 ### Focus Mode (Auto-Collapse)
 

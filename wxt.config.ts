@@ -80,6 +80,9 @@ export default defineConfig({
 				},
 				"new-tab-in-active-group": {
 					description: "__MSG_commandNewTabInActiveGroup__"
+				},
+				"create-protected-group": {
+					description: "__MSG_commandCreateProtectedGroup__"
 				}
 			},
 			icons: {
@@ -108,7 +111,7 @@ export default defineConfig({
 				browser_specific_settings: {
 					gecko: {
 						id: "{ec50db30-eb0e-499d-8c93-012e6e0d938f}",
-						strict_min_version: "142.0",
+						strict_min_version: "149.0",
 						data_collection_permissions: {
 							required: ["none"]
 						}
