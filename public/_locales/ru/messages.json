@@ -96,7 +96,7 @@
 		"description": "Label for the list of groups protected from auto-grouping."
 	},
 	"settingProtectedGroupsHelp": {
-		"message": "Защитите группу правым кликом по вкладке или создайте защищённую группу здесь. Удалите запись, чтобы вернуть автогруппировку",
+		"message": "Защитите группу правым кликом по вкладке в этом окне или создайте защищённую группу здесь. Удалите запись, чтобы вернуть автогруппировку",
 		"description": "Help text explaining how to add and remove protected groups."
 	},
 	"settingProtectedGroupsCreate": {

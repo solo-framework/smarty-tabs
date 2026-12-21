@@ -96,7 +96,7 @@
 		"description": "Label for the list of groups protected from auto-grouping."
 	},
 	"settingProtectedGroupsHelp": {
-		"message": "Haz clic derecho en una pestaña para proteger su grupo, o crea un grupo protegido aquí. Quita una entrada para reanudar la agrupación automática",
+		"message": "Haz clic derecho en una pestaña para proteger su grupo en esta ventana, o crea un grupo protegido aquí. Quita una entrada para reanudar la agrupación automática",
 		"description": "Help text explaining how to add and remove protected groups."
 	},
 	"settingProtectedGroupsCreate": {

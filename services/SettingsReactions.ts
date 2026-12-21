@@ -116,15 +116,15 @@ async function applyReaction(reaction: ReactionName, context: ReactionContext): 
 			await initI18n(tabGroupState.userLocale)
 			await contextMenuService.rebuildMenus()
 			return
-
-		case "refile-when-removed": {
-			const removed = context.before.protectedGroupTitles.some(
-				title => !tabGroupState.protectedGroupTitles.includes(title)
-			)
-			if (removed && tabGroupState.autoGroupingEnabled) {
-				await tabGroupService.groupAllTabs()
-			}
-			return
-		}
 	}
+}
+
+/**
+ * Explicitly taking a protected group off the list hands it back to
+ * auto-grouping in that window only. Automatic removal on group disappearance
+ * and renames never call this (UI-10 Q6).
+ */
+export async function runProtectedGroupRemovalReaction(windowId: number): Promise<void> {
+	if (!tabGroupState.autoGroupingEnabled) return
+	await tabGroupService.groupAllTabsForWindow(windowId)
 }

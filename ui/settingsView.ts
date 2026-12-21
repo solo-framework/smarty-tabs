@@ -106,7 +106,7 @@ ${checkboxRow("systemGroupToggle", "systemGroupEnabled", "settingSystemGroupEnab
             />
           </div>
         </div>
-        <div class="setting-row" id="protectedGroupsContainer" data-settings-path="protectedGroupTitles">
+        <div class="setting-row" id="protectedGroupsContainer">
           <span class="setting-row__label" data-i18n="settingProtectedGroups">Protected groups</span>
           <div class="setting-row__control">
             <button
@@ -119,7 +119,7 @@ ${checkboxRow("systemGroupToggle", "systemGroupEnabled", "settingSystemGroupEnab
         </div>
         <div class="chip-list hidden" id="protectedGroupsList"></div>
         <div class="help-text" id="protectedGroupsHelp" data-i18n="settingProtectedGroupsHelp">
-          Right-click a tab to protect its group, or create a protected group here. Remove one to resume auto-grouping for it
+          Right-click a tab to protect its group in this window, or create a protected group here. Remove one to resume auto-grouping for it
         </div>
         <div class="note">
           ${info}

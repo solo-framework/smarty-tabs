@@ -37,6 +37,7 @@ const h = vi.hoisted(() => {
 		makeItem,
 		tabGroupService: {
 			groupAllTabs: vi.fn().mockResolvedValue(true),
+			groupAllTabsForWindow: vi.fn().mockResolvedValue(true),
 			ungroupAllTabs: vi.fn().mockResolvedValue(true),
 			ungroupSystemTabs: vi.fn().mockResolvedValue(true),
 			checkAllGroupsThreshold: vi.fn().mockResolvedValue(undefined)
@@ -69,8 +70,7 @@ vi.mock("../utils/storage", () => {
 		"sortGroupsDirection",
 		"indexGroupTitles",
 		"hideContextMenu",
-		"userLocale",
-		"protectedGroupTitles"
+		"userLocale"
 	]) {
 		module[key] = h.makeItem(key)
 	}
@@ -221,22 +221,17 @@ describe("ST-10 — reactions to a settings change", () => {
 		expect(h.tabGroupService.groupAllTabs).not.toHaveBeenCalled()
 	})
 
-	it("ST-10 — removing a protected title refiles only with auto-grouping on", async () => {
-		settings.adopt({
-			autoGroupingEnabled: true,
-			protectedGroupTitles: ["GitHub", "Docs"]
-		})
+	it("ST-10 — an explicit protected removal refiles only with auto-grouping on", async () => {
+		const { runProtectedGroupRemovalReaction } = await import("../services/SettingsReactions")
 
-		await settings.unprotect("GitHub")
-
-		expect(h.tabGroupService.groupAllTabs).toHaveBeenCalledTimes(1)
-	})
-
-	it("ST-10 — adding a protected title never refiles", async () => {
-		settings.adopt({ autoGroupingEnabled: true, protectedGroupTitles: [] })
-
-		await settings.protect("GitHub")
-
+		settings.adopt({ autoGroupingEnabled: true })
+		await runProtectedGroupRemovalReaction(7)
+		expect(h.tabGroupService.groupAllTabsForWindow).toHaveBeenCalledWith(7)
 		expect(h.tabGroupService.groupAllTabs).not.toHaveBeenCalled()
+
+		vi.clearAllMocks()
+		settings.adopt({ autoGroupingEnabled: false })
+		await runProtectedGroupRemovalReaction(7)
+		expect(h.tabGroupService.groupAllTabsForWindow).not.toHaveBeenCalled()
 	})
 })

@@ -1,7 +1,7 @@
 /**
  * The settings module.
  *
- * Owns the 15 settings keys: their defaults, validation, the single write path
+ * Owns the 14 settings keys: their defaults, validation, the single write path
  * and the read projection other modules use. A setting is described once, in
  * `utils/settingsSchema`; this module turns that description into behaviour.
  *
@@ -10,11 +10,6 @@
  */
 
 import type { SettingsPatch, SettingsSnapshot } from "../types"
-import {
-	isReservedProtectedGroupName,
-	normalizeProtectedGroupName,
-	protectedNameKey
-} from "../utils/ProtectedGroupName"
 import {
 	type ReactionName,
 	reactionFor,
@@ -34,7 +29,6 @@ import {
 	indexGroupTitles,
 	minimumTabsForGroup,
 	openTabNextToCurrent,
-	protectedGroupTitles,
 	sortGroupsAlphabetically,
 	sortGroupsDirection,
 	systemGroupEnabled,
@@ -67,22 +61,6 @@ export type ReactionRunner = (
 	context: ReactionContext
 ) => Promise<void>
 
-interface UpdateOptions {
-	/**
-	 * Write the patch's keys even when their values already match the cache.
-	 * Used once, by the first-run seeding: an empty protected list still has to
-	 * leave a key behind, because an empty storage is what marks a first run.
-	 */
-	force?: boolean
-	/**
-	 * Write the patch and update the cache without running the schema's
-	 * reactions. Used by a rename: the list changes, but nothing about the tabs
-	 * does — the reactions answer "the user took an exclusion back", which is a
-	 * different act from renaming the group.
-	 */
-	skipReactions?: boolean
-}
-
 /**
  * The part of a WXT storage item this module needs. The `never` parameter keeps
  * items of different value types assignable to one map.
@@ -107,8 +85,7 @@ const SETTING_ITEMS = {
 	sortGroupsDirection,
 	indexGroupTitles,
 	hideContextMenu,
-	userLocale,
-	protectedGroupTitles
+	userLocale
 } satisfies Record<SettingsKey, SettingItem>
 
 function cloneValue<K extends SettingsKey>(value: SettingsSnapshot[K]): SettingsSnapshot[K] {
@@ -212,8 +189,8 @@ class Settings {
 	 * Calls are serialized: grouping is not re-entrant, so a second update waits
 	 * for the first one to finish its reactions.
 	 */
-	async update(patch: SettingsPatch, options: UpdateOptions = {}): Promise<SettingsSnapshot> {
-		const run = () => this.commit(patch, options)
+	async update(patch: SettingsPatch): Promise<SettingsSnapshot> {
+		const run = () => this.commit(patch)
 		const result = this.queue.then(run, run)
 		this.queue = result.then(
 			() => undefined,
@@ -222,11 +199,9 @@ class Settings {
 		return result
 	}
 
-	private async commit(patch: SettingsPatch, options: UpdateOptions): Promise<SettingsSnapshot> {
+	private async commit(patch: SettingsPatch): Promise<SettingsSnapshot> {
 		const keys = this.validKeys(patch)
-		const changed = options.force
-			? keys
-			: keys.filter(key => !sameValue(patch[key], this.cache[key]))
+		const changed = keys.filter(key => !sameValue(patch[key], this.cache[key]))
 		const before = this.get()
 
 		await this.writeKeys(changed, patch)
@@ -240,7 +215,7 @@ class Settings {
 			}
 		}
 
-		if (reactions.length > 0 && this.reactions && !options.skipReactions) {
+		if (reactions.length > 0 && this.reactions) {
 			await this.reactions(reactions, {
 				before,
 				write: extra => this.writeInsideUpdate(extra)
@@ -279,79 +254,6 @@ class Settings {
 
 	private async writeKeys(keys: readonly SettingsKey[], patch: SettingsPatch): Promise<void> {
 		await Promise.all(keys.map(key => SETTING_ITEMS[key].setValue(patch[key] as never)))
-	}
-
-	/**
-	 * Adds a group title to the protected list. The title is normalised first, so
-	 * "  3. GitHub " and "GitHub" are the same entry. A title that is already
-	 * there in another case is not added twice: "work" and "Work" are one name.
-	 */
-	async protect(title: string): Promise<SettingsSnapshot> {
-		const normalized = normalizeProtectedGroupName(title)
-		const key = protectedNameKey(normalized)
-		if (
-			!normalized ||
-			this.cache.protectedGroupTitles.some(entry => protectedNameKey(entry) === key)
-		) {
-			return this.get()
-		}
-		return this.update({
-			protectedGroupTitles: [...this.cache.protectedGroupTitles, normalized]
-		})
-	}
-
-	/**
-	 * Removes every entry that carries the given name, in any case. Leftover
-	 * pairs like "Work" and "work" collapse with the first removal.
-	 */
-	async unprotect(title: string): Promise<SettingsSnapshot> {
-		const key = protectedNameKey(title)
-		if (!key) {
-			return this.get()
-		}
-
-		const titles = this.cache.protectedGroupTitles.filter(
-			entry => protectedNameKey(entry) !== key
-		)
-		if (titles.length === this.cache.protectedGroupTitles.length) {
-			return this.get()
-		}
-		return this.update({ protectedGroupTitles: titles })
-	}
-
-	/**
-	 * Moves a protected name to a new one after the browser renamed the group.
-	 *
-	 * One write, in place: the entry keeps its position in the list, and the
-	 * reaction that refiles tabs on removal stays silent — a rename does not
-	 * hand anything back to auto-grouping. A target that normalises to nothing,
-	 * or to "System", ends the protection instead: an unnamed group and browser
-	 * pages cannot be protected by name. The spelling of the target is kept as
-	 * typed, so a case-only rename still updates what the chip shows.
-	 *
-	 * Whether another group still carries the old name is the caller's question:
-	 * it needs the browser's group list, and this module does not read tabs.
-	 */
-	async renameProtected(from: string, to: string): Promise<SettingsSnapshot> {
-		const fromKey = protectedNameKey(from)
-		if (!fromKey) return this.get()
-
-		const current = this.cache.protectedGroupTitles
-		const first = current.findIndex(entry => protectedNameKey(entry) === fromKey)
-		if (first === -1) return this.get()
-
-		const name = normalizeProtectedGroupName(to)
-		const usable = Boolean(name) && !isReservedProtectedGroupName(name)
-		// Leftover "Work"/"work" pairs collapse here: the name leaves the list
-		// whole, not one spelling at a time.
-		const titles = current.filter(entry => protectedNameKey(entry) !== fromKey)
-		const insertAt = Math.min(first, titles.length)
-		if (usable && !titles.some(entry => protectedNameKey(entry) === protectedNameKey(name))) {
-			titles.splice(insertAt, 0, name)
-		}
-
-		if (sameValue(titles, current)) return this.get()
-		return this.update({ protectedGroupTitles: titles }, { skipReactions: true })
 	}
 
 	/**

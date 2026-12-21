@@ -50,7 +50,10 @@ const mockBrowser = {
 	windows: {
 		WINDOW_ID_CURRENT: -2,
 		getCurrent: vi.fn().mockResolvedValue({ id: 1 }),
-		getLastFocused: vi.fn().mockResolvedValue({ id: 1 })
+		getLastFocused: vi.fn().mockResolvedValue({ id: 1 }),
+		getAll: vi.fn().mockResolvedValue([{ id: 1 }]),
+		onCreated: createEventMock(),
+		onRemoved: createEventMock()
 	},
 	runtime: {
 		id: "test-extension-id",

@@ -114,17 +114,39 @@ tests/e2e/
 ### Protected Groups
 
 - [ ] Right-click a tab in a group → "Protect group from auto-grouping": the
-      name appears in the list
+      name appears in the list of that tab's window
 - [ ] With auto-grouping on, a tab in that group keeps its place after
       navigating
-- [ ] Rename the group in the strip: the entry follows the new name, and the
-      group still keeps its tabs
+- [ ] A group with the same name in another window is not protected there; the
+      second window keeps its own list and its own protection
+- [ ] Closing the last tab of a protected group removes its chip from that
+      window without moving other tabs; a same-name group left in the same window
+      keeps the chip
+- [ ] Ungrouping all tabs of a protected group (browser context menu) removes
+      its chip; "Ungroup all" in the extension leaves the group protected
+- [ ] Clicking the chip's cross removes it from this window only and refiles
+      tabs in this window; closing the group does not refile anything
+- [ ] Closing a window keeps its list as a snapshot; reopening it with the
+      protected group (undo close or session restore) brings the chip back
+- [ ] A new window that holds a group with a protected name from a closed
+      window's snapshot gets that protection; the snapshot is consumed name by
+      name, so another name from it can return in another window later
+- [ ] After restarting the browser without restoring a closed window, its
+      snapshot survives; restoring that session later with a session manager
+      (groups may be created before their titles are set) brings the protection
+      back. A restored window gets its protected list back for the groups that
+      returned, and entries without a live group are gone from that window
+- [ ] Moving a protected group to another window removes the entry from the old
+      window when no group with that name remains there, and does not protect it
+      in the new window
+- [ ] Rename the group in the strip: the entry follows the new name in the same
+      window; a same-name window in another window is unchanged
 - [ ] Clear the old name, leave the field empty for more than a couple of
       seconds, then type a new one (for example from English to Russian): the
       entry keeps the old name while empty and follows the final title, and
       renaming it back keeps it protected
-- [ ] Rename it while another window has a group with the old name: both names
-      stay in the list
+- [ ] Rename it while another group in the same window has the old name: both
+      names stay in the list
 - [ ] Rename it changing only the case: the entry shows the new spelling
 - [ ] Leave it empty or name it "System", then rename it to a normal name: the
       entry keeps its old name until then and follows the new one
@@ -132,6 +154,9 @@ tests/e2e/
 - [ ] Renaming never reorders tabs or groups
 - [ ] With the extension disabled, rename a group: the list keeps the old name
       (known limitation), and protecting the group again fixes it
+- [ ] After updating from an older version, old protected entries are split
+      between the windows that have those groups; entries without a live group
+      are gone
 
 ### Manual Testing - Auto-Grouping Toggle
 

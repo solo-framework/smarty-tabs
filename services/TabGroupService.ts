@@ -11,15 +11,15 @@ import { extractDomain, getDomainDisplayName } from "../utils/DomainUtils"
 import {
 	groupTitleMatchesName,
 	normalizeProtectedGroupName,
-	protectedNameKey,
 	validateProtectedGroupName
 } from "../utils/ProtectedGroupName"
 import { getGroupColor, groupColorMapping, updateGroupColor } from "../utils/storage"
 import { stripIndexPrefix } from "../utils/TitlePrefix"
 import { runInWindowQueues, windowQueue } from "../utils/WindowQueue"
 import { withTabEditRetry } from "../utils/withTabEditRetry"
+import { protectedGroupService } from "./ProtectedGroupService"
 import { type MatchedRule, rulesService } from "./RulesService"
-import { settings, tabGroupState } from "./Settings"
+import { tabGroupState } from "./Settings"
 import { tabSortService } from "./TabSortService"
 
 /**
@@ -310,30 +310,28 @@ class TabGroupServiceSimplified {
 	}
 
 	/**
-	 * Whether a group title is on the user's protected list.
+	 * Whether a group title is on the protected list of this window.
 	 * Titles are compared with any sort-index prefix stripped, so protection
 	 * survives the "number groups" setting being toggled, and without regard to
 	 * case: a group the user names "work" is the group they protected as "Work".
 	 */
-	isProtectedTitle(title: string | undefined): boolean {
-		if (tabGroupState.protectedGroupTitles.length === 0) return false
-		if (!title) return false
-		const key = protectedNameKey(title)
-		return tabGroupState.protectedGroupTitles.some(entry => protectedNameKey(entry) === key)
+	isProtectedTitle(windowId: number, title: string | undefined): boolean {
+		return protectedGroupService.isProtectedTitle(windowId, title)
 	}
 
 	/**
-	 * Whether a tab currently sits in a group the user marked protected.
-	 * Cheap no-op when nothing is protected, which is the default.
+	 * Whether a tab currently sits in a group the user marked protected in its
+	 * own window. Cheap no-op when the window has nothing protected.
 	 */
 	private async isInProtectedGroup(tab: Browser.tabs.Tab): Promise<boolean> {
-		if (tabGroupState.protectedGroupTitles.length === 0) return false
+		if (typeof tab.windowId !== "number") return false
+		if (!protectedGroupService.hasProtectedTitles(tab.windowId)) return false
 		if (!tab.groupId || tab.groupId === -1) return false
 		if (!browser.tabGroups) return false
 
 		try {
 			const group = await browser.tabGroups.get(tab.groupId)
-			return this.isProtectedTitle(group?.title)
+			return this.isProtectedTitle(tab.windowId, group?.title)
 		} catch {
 			// Group vanished between reads — nothing to protect
 			return false
@@ -391,16 +389,14 @@ class TabGroupServiceSimplified {
 	}
 
 	/**
-	 * Ids of every protected group in the current window
+	 * Ids of every protected group in the given window
 	 */
-	private async getProtectedGroupIds(): Promise<Set<number>> {
-		if (tabGroupState.protectedGroupTitles.length === 0) return new Set()
+	private async getProtectedGroupIds(windowId: number): Promise<Set<number>> {
+		if (!protectedGroupService.hasProtectedTitles(windowId)) return new Set()
 		if (!browser.tabGroups) return new Set()
 
-		const groups = await browser.tabGroups.query({
-			windowId: browser.windows.WINDOW_ID_CURRENT
-		})
-		return new Set(groups.filter(g => this.isProtectedTitle(g.title)).map(g => g.id))
+		const groups = await browser.tabGroups.query({ windowId })
+		return new Set(groups.filter(g => this.isProtectedTitle(windowId, g.title)).map(g => g.id))
 	}
 
 	/**
@@ -431,10 +427,8 @@ class TabGroupServiceSimplified {
 		// A title that was already protected stays on a failure: the user did not
 		// ask for this attempt to remove it. "Work" counts as protected when the
 		// list holds "work", so the rollback must not remove that entry either.
-		const wasProtected = tabGroupState.protectedGroupTitles.some(
-			entry => protectedNameKey(entry) === protectedNameKey(title)
-		)
-		await settings.protect(title)
+		const wasProtected = protectedGroupService.isProtectedTitle(windowId, title)
+		await protectedGroupService.protect(windowId, title)
 
 		let tabId: number | null = null
 		let created: { groupId: number; tabId: number }
@@ -479,7 +473,7 @@ class TabGroupServiceSimplified {
 
 			if (!wasProtected) {
 				try {
-					await settings.unprotect(title)
+					await protectedGroupService.unprotect(windowId, title)
 				} catch (rollbackError) {
 					console.error(
 						"[TabGroupService] Could not roll back the protected title:",
@@ -677,7 +671,7 @@ class TabGroupServiceSimplified {
 				// "Never auto-group this" should also mean "don't haul it between
 				// windows in a bulk sweep". System is the extension's own bucket for
 				// browser pages, not a topic anyone arranges windows around.
-				if (title === "System" || this.isProtectedTitle(title)) continue
+				if (title === "System" || this.isProtectedTitle(group.windowId, title)) continue
 
 				const size = sizeOf.get(group.id) ?? 0
 				const best = home.get(title)
@@ -688,7 +682,11 @@ class TabGroupServiceSimplified {
 
 			const moves: ConsolidationMove[] = []
 			for (const group of groups) {
-				const target = home.get(stripIndexPrefix(group.title || ""))
+				const title = stripIndexPrefix(group.title || "")
+				if (!title || title === "System" || this.isProtectedTitle(group.windowId, title)) {
+					continue
+				}
+				const target = home.get(title)
 				if (!target || target.windowId === group.windowId) continue
 
 				const move = this.buildConsolidationMove(group, target, tabs)
@@ -1241,12 +1239,20 @@ class TabGroupServiceSimplified {
 		return this.runInWindowQueue(windowId, () => this.groupAllTabsInQueue(windowId))
 	}
 
+	/** Groups all tabs of one explicit window (used by window-scoped reactions). */
+	async groupAllTabsForWindow(windowId: number): Promise<boolean> {
+		if (!tabGroupState.autoGroupingEnabled) {
+			return false
+		}
+		return this.runInWindowQueue(windowId, () => this.groupAllTabsInQueue(windowId))
+	}
+
 	private async groupAllTabsInQueue(windowId: number): Promise<boolean> {
 		this.bulkOperationWindows.add(windowId)
 		try {
 			console.log(`[TabGroupService] Starting bulk grouping`)
 
-			const tabs = await browser.tabs.query({ currentWindow: true })
+			const tabs = await browser.tabs.query({ windowId })
 
 			for (const tab of tabs) {
 				if (tab.id) {
@@ -1342,18 +1348,18 @@ class TabGroupServiceSimplified {
 	 */
 	async ungroupAllTabs(): Promise<boolean> {
 		const windowId = await this.getCurrentWindowId()
-		return this.runInWindowQueue(windowId, () => this.ungroupAllTabsInQueue())
+		return this.runInWindowQueue(windowId, () => this.ungroupAllTabsInQueue(windowId))
 	}
 
-	private async ungroupAllTabsInQueue(): Promise<boolean> {
+	private async ungroupAllTabsInQueue(windowId: number): Promise<boolean> {
 		try {
 			console.log(`[TabGroupService] Ungrouping all tabs`)
-			const tabs = await browser.tabs.query({ currentWindow: true })
+			const tabs = await browser.tabs.query({ windowId })
 			const allGrouped = tabs.filter(tab => tab.groupId && tab.groupId !== -1)
 
 			// "Ungroup All" is still the extension acting, so protected groups survive
 			// it. Users can dissolve one from the browser's own right-click menu.
-			const protectedGroupIds = await this.getProtectedGroupIds()
+			const protectedGroupIds = await this.getProtectedGroupIds(windowId)
 			const groupedTabs = allGrouped.filter(
 				tab => !protectedGroupIds.has(tab.groupId as number)
 			)
@@ -1420,7 +1426,7 @@ class TabGroupServiceSimplified {
 			const minimumTabs = this.getEffectiveMinimumTabs(customRule)
 			if (minimumTabs <= 1) return false
 
-			if (this.isProtectedTitle(group.title)) {
+			if (this.isProtectedTitle(group.windowId, group.title)) {
 				console.log(
 					`[TabGroupService] Group "${group.title}" is protected, leaving it alone`
 				)

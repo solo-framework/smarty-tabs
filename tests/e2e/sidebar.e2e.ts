@@ -138,7 +138,10 @@ test.describe("Sidebar", () => {
 	})
 
 	test("lists protected groups and removes one", async () => {
-		await sendMessage(popupPage, "addProtectedGroup", { title: "My Reading List" })
+		const windowId = await popupPage.evaluate(
+			async () => (await chrome.windows.getCurrent()).id
+		)
+		await sendMessage(popupPage, "addProtectedGroup", { windowId, title: "My Reading List" })
 
 		const sidebar = await openSidebar(context, extensionId)
 		const chip = sidebar.locator(".protected-group-chip")
@@ -148,7 +151,7 @@ test.describe("Sidebar", () => {
 		await chip.locator("button").click()
 		await expect(sidebar.locator(".protected-group-chip")).toHaveCount(0)
 
-		const remaining = (await sendMessage(popupPage, "getProtectedGroups")) as {
+		const remaining = (await sendMessage(popupPage, "getProtectedGroups", { windowId })) as {
 			titles: string[]
 		}
 		expect(remaining.titles).toEqual([])
@@ -177,7 +180,10 @@ test.describe("Sidebar", () => {
 			)
 			.toBe(true)
 
-		const titles = (await sendMessage(popupPage, "getProtectedGroups")) as {
+		const windowId = await popupPage.evaluate(
+			async () => (await chrome.windows.getCurrent()).id
+		)
+		const titles = (await sendMessage(popupPage, "getProtectedGroups", { windowId })) as {
 			titles: string[]
 		}
 		expect(titles.titles).toContain("Project")
@@ -189,7 +195,7 @@ test.describe("Sidebar", () => {
 			const tabs = await chrome.tabs.query({ groupId })
 			await chrome.tabs.remove(tabs.map(tab => tab.id as number))
 		}, group.id)
-		await sendMessage(popupPage, "removeProtectedGroup", { title: "Project" })
+		await sendMessage(popupPage, "removeProtectedGroup", { windowId, title: "Project" })
 	})
 
 	test("keeps the minimum tabs input in sync with the background", async () => {
