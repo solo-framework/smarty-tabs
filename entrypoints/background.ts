@@ -216,6 +216,12 @@ export default defineBackground(() => {
 		})
 	}
 
+	// Context menu clicks wake an idle worker. The click listener has to exist
+	// synchronously on every worker start: the per-session startup that builds
+	// the menus is skipped on wake, and a listener attached after the state load
+	// would miss the click that woke the worker.
+	contextMenuService.attachClickListener(ensureStateLoaded)
+
 	// Keyboard commands. Inert until the user assigns keys in the browser's
 	// shortcuts page — the manifest suggests none.
 	browser.commands?.onCommand.addListener(async command => {

@@ -48,6 +48,7 @@ vi.mock("../services/ai", () => ({
 
 vi.mock("../services/ContextMenuService", () => ({
 	contextMenuService: {
+		attachClickListener: vi.fn(),
 		initialize: vi.fn().mockResolvedValue(undefined),
 		refreshRuleSubMenuItems: vi.fn().mockResolvedValue(undefined),
 		applyVisibility: vi.fn().mockResolvedValue(undefined),

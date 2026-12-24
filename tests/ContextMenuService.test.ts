@@ -10,6 +10,7 @@ import type { CustomRule } from "../types"
 
 import { contextMenuService } from "../services/ContextMenuService"
 import { rulesService } from "../services/RulesService"
+import { mockBrowser } from "./setup"
 
 // Helper to create mock tabs with just the url property
 function createMockTabs(urls: (string | undefined)[]): Browser.tabs.Tab[] {
@@ -43,6 +44,42 @@ describe("ContextMenuService", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks()
+	})
+
+	describe("attachClickListener", () => {
+		it("registers once and waits for state readiness before handling a click", async () => {
+			const onClicked = mockBrowser.contextMenus.onClicked.addListener
+			onClicked.mockClear()
+
+			const order: string[] = []
+			const handle = vi
+				.spyOn(
+					contextMenuService as unknown as {
+						handleMenuClick: (...args: unknown[]) => Promise<void>
+					},
+					"handleMenuClick"
+				)
+				.mockImplementation(async () => {
+					order.push("handled")
+				})
+
+			contextMenuService.attachClickListener(async () => {
+				order.push("ready")
+			})
+			contextMenuService.attachClickListener(async () => {
+				order.push("second")
+			})
+
+			expect(onClicked).toHaveBeenCalledTimes(1)
+			const listener = onClicked.mock.calls[0][0] as (
+				info: { menuItemId: string },
+				tab?: Browser.tabs.Tab
+			) => Promise<void>
+			await listener({ menuItemId: "protect-group" })
+
+			expect(order).toEqual(["ready", "handled"])
+			expect(handle).toHaveBeenCalledTimes(1)
+		})
 	})
 
 	describe("addDomainToRule", () => {

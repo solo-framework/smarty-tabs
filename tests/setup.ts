@@ -38,6 +38,12 @@ const mockBrowser = {
 		onRemoved: createEventMock(),
 		onMoved: createEventMock()
 	},
+	contextMenus: {
+		onClicked: createEventMock(),
+		create: vi.fn().mockResolvedValue(undefined),
+		remove: vi.fn().mockResolvedValue(undefined),
+		removeAll: vi.fn().mockResolvedValue(undefined)
+	},
 	commands: {
 		onCommand: createEventMock()
 	},

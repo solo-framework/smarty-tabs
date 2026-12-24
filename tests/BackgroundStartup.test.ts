@@ -61,6 +61,7 @@ const h = vi.hoisted(() => {
 		initI18n: vi.fn(),
 		handleCommand: vi.fn(),
 		contextMenuInitialize: vi.fn(),
+		contextMenuAttachClickListener: vi.fn(),
 		rulesItem: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		groupColorMapping: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
 		groupTitleById: { getValue: vi.fn(), setValue: vi.fn(), watch: vi.fn() },
@@ -131,6 +132,7 @@ vi.mock("../services/ai", () => ({ aiService: h.aiService, webLlmProvider: {} })
 
 vi.mock("../services/ContextMenuService", () => ({
 	contextMenuService: {
+		attachClickListener: h.contextMenuAttachClickListener,
 		initialize: h.contextMenuInitialize,
 		refreshRuleSubMenuItems: vi.fn(),
 		applyVisibility: vi.fn(),
@@ -396,6 +398,20 @@ describe("CR-07 — startup work runs once per browser session", () => {
 
 		expect(h.tabGroupService.handleTabUpdate).toHaveBeenCalledWith(5)
 		expect(h.tabGroupService.groupAllTabs).toHaveBeenCalledTimes(1)
+		expect(h.contextMenuInitialize).toHaveBeenCalledTimes(1)
+	})
+
+	it("CR-07-T5 — the context-menu listener is attached synchronously on every worker start", async () => {
+		await loadBackground()
+		expect(h.contextMenuAttachClickListener).toHaveBeenCalledTimes(1)
+		expect(h.contextMenuAttachClickListener).toHaveBeenCalledWith(expect.any(Function))
+		await vi.waitFor(() => expect(sessionStore.browserSessionStarted).toBe(true))
+
+		vi.resetModules()
+		await loadBackground()
+		expect(h.contextMenuAttachClickListener).toHaveBeenCalledTimes(2)
+
+		await vi.waitFor(() => expect(h.tabGroupService.groupAllTabs).toHaveBeenCalledTimes(1))
 		expect(h.contextMenuInitialize).toHaveBeenCalledTimes(1)
 	})
 

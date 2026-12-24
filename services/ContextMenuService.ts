@@ -60,6 +60,26 @@ class ContextMenuService {
 	private currentRuleMenuIds: string[] = []
 
 	/**
+	 * Attaches the click listener once per service-worker lifetime.
+	 *
+	 * Background calls this synchronously at startup: a listener attached only
+	 * after the async state load is not there yet when an idle worker wakes for
+	 * a click, and the same-session startup skips `initialize()` entirely.
+	 */
+	attachClickListener(ensureReady: () => Promise<void> = async () => {}): void {
+		if (this.listenerAttached) return
+		browser.contextMenus.onClicked.addListener(async (info, tab) => {
+			try {
+				await ensureReady()
+				await this.handleMenuClick(info, tab)
+			} catch (error) {
+				console.error("[ContextMenuService] Error handling menu click:", error)
+			}
+		})
+		this.listenerAttached = true
+	}
+
+	/**
 	 * Initializes the context menu items
 	 * Should be called once when the extension starts
 	 */
@@ -72,10 +92,7 @@ class ContextMenuService {
 		try {
 			// Listener is attached once and persists for the service worker lifetime;
 			// visibility is controlled by creating/removing the menu items themselves.
-			if (!this.listenerAttached) {
-				browser.contextMenus.onClicked.addListener(this.handleMenuClick.bind(this))
-				this.listenerAttached = true
-			}
+			this.attachClickListener()
 
 			if (tabGroupState.hideContextMenu) {
 				// Ensure no stale items remain from a previous session
